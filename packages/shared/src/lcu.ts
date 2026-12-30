@@ -42,3 +42,10 @@ export const LcuEventSchema = z.object({
   data: z.unknown(),
 });
 export type LcuEvent = z.infer<typeof LcuEventSchema>;
+
+/** get_game_version: 롤 패치 앞 두 자리. latest 면 클라이언트가 아니라 Data Dragon 최신 버전 */
+export const GameVersionSchema = z.object({
+  version: z.string(),
+  latest: z.boolean(),
+});
+export type GameVersion = z.infer<typeof GameVersionSchema>;

@@ -31,10 +31,23 @@ export const runesApi = {
   styles: () => invoke<unknown>("get_rune_styles"),
 };
 
+export const championApi = {
+  /** 이름·칭호·얼굴·스킬 */
+  details: (championId: number) => invoke<unknown>("get_champion_details", { championId }),
+  /** Riot 게임 속 추천 아이템 (협곡 일반, 포지션이 있으면 그 포지션용) */
+  itemBuild: (championId: number, position: string | null) =>
+    invoke<unknown>("get_item_build", { championId, position }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
 };
+
+/** 롤 패치 버전 (연결돼 있으면 클라이언트, 아니면 Data Dragon 최신). 못 받으면 null */
+export function gameVersion(): Promise<unknown> {
+  return invoke<unknown>("get_game_version");
+}
 
 /** 앱 버전 (tauri.conf.json 의 version) */
 export function appVersion(): Promise<string> {

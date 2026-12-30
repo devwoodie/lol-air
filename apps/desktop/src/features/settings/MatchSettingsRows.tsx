@@ -1,5 +1,7 @@
 import { AUTO_ACCEPT_DELAY_SEC } from "@lol-air/shared";
+import { Volume2 } from "lucide-react";
 import { ToggleRow } from "../../components/ToggleRow";
+import { playChime } from "../../lib/chime";
 import { useSettings, useUpdateSettings } from "./useSettings";
 
 /** 자동 수락(3초 고정) · 게임 잡힘 알림. 홈 빠른 설정과 설정 화면이 같이 쓴다. */
@@ -24,7 +26,19 @@ export function MatchSettingsRows({ detailed = false }: { detailed?: boolean }) 
       />
       <ToggleRow
         label="게임 잡힘 알림"
-        description={detailed ? "게임이 잡히면 소리와 데스크톱 알림" : undefined}
+        description={detailed ? "데스크톱 알림과 효과음으로 알려요" : undefined}
+        extra={
+          detailed && (
+            <button
+              type="button"
+              onClick={playChime}
+              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-air-muted transition-colors hover:bg-air-surface-2 hover:text-air-text"
+            >
+              <Volume2 className="size-3" aria-hidden />
+              들어 보기
+            </button>
+          )
+        }
         checked={settings?.matchFoundNotify.enabled ?? false}
         disabled={loading}
         onChange={(enabled) => update({ matchFoundNotify: { enabled } })}

@@ -1,10 +1,17 @@
-import { act, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { onReadyCheck } from "../../lib/tauri";
 import { ReadyCheckBanner } from "./ReadyCheckBanner";
 import { useReadyCheckStore } from "./store";
 import { useReadyCheckSync } from "./useReadyCheckSync";
 
 vi.mock("../../lib/tauri", () => ({ onReadyCheck: vi.fn() }));
+vi.mock("../../lib/chime", () => ({ playChime: vi.fn() }));
+
+function render(ui: ReactElement) {
+  return rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+}
 
 let emit: (payload: unknown) => void = () => {};
 

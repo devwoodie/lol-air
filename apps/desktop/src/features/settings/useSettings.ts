@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { onSettingsChanged, settingsApi } from "../../lib/tauri";
 
-const SETTINGS_KEY = ["settings"] as const;
+export const SETTINGS_KEY = ["settings"] as const;
 
 /** Rust 가 가진 설정. 바뀌면 settings://changed 로 갱신된다. */
 export function useSettings() {
