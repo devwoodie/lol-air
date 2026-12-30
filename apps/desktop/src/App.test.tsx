@@ -5,11 +5,13 @@ import { playChime, primeAudio } from "./lib/chime";
 import { useConnectionStore } from "./features/connection/store";
 import { useNavigationStore } from "./features/navigation/store";
 import { DEFAULT_SETTINGS } from "@lol-air/shared";
+import { DETAIL, match } from "./features/matches/fixtures";
 import {
   appVersion,
   championApi,
   gameVersion,
   lcu,
+  matchesApi,
   onChampSelectChanged,
   onLcuEvent,
   onLcuStatus,
@@ -37,6 +39,8 @@ vi.mock("./lib/tauri", () => ({
   runesApi: { champSelect: vi.fn(), apply: vi.fn(), styles: vi.fn() },
   onChampSelectChanged: vi.fn(),
   championApi: { details: vi.fn(), itemBuild: vi.fn() },
+  matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
+  onMatchesChanged: vi.fn(() => () => {}),
   onRunesApplied: vi.fn(() => () => {}),
 }));
 
@@ -265,6 +269,7 @@ beforeEach(() => {
   });
   vi.mocked(championApi.details).mockResolvedValue(AHRI_DETAILS);
   vi.mocked(championApi.itemBuild).mockResolvedValue(AHRI_ITEMS);
+  vi.mocked(matchesApi.recent).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -472,17 +477,128 @@ describe("홈", () => {
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(within(quick).getByRole("switch", { name: "게임 잡힘 알림" })).toBeEnabled();
     expect(within(quick).getByRole("switch", { name: "룬 자동 적용" })).toBeEnabled();
-    expect(screen.getByRole("region", { name: "최근 전적" })).toHaveTextContent("준비 중이에요");
+    expect(
+      await within(screen.getByRole("region", { name: "최근 전적" })).findByText(
+        "최근 경기가 없어요",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("홈 최근 전적", () => {
+  const HOUR = 3_600_000;
+  const recent = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      match({
+        gameId: 100 + index,
+        createdAt: Date.now() - (index + 3) * HOUR,
+        result: index % 2 === 0 ? "win" : "loss",
+        spells: [rune(4, "점멸"), rune(14, "점화")],
+        keystone: rune(8112, "감전"),
+        subStyle: rune(8200, "마법"),
+      }),
+    );
+
+  async function homeCard() {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    await screen.findByText("Hide on bush");
+    return screen.getByRole("region", { name: "최근 전적" });
+  }
+
+  function homeRows(card: HTMLElement) {
+    return Array.from(
+      within(card).getByRole("list", { name: "최근 경기" }).children,
+    ) as HTMLElement[];
+  }
+
+  it("최근 5판을 전적 화면과 같은 줄로 (스펠·룬·아이템 포함), 위에 20판 요약", async () => {
+    vi.mocked(matchesApi.recent).mockResolvedValue(recent(8));
+    const card = await homeCard();
+    await within(card).findByRole("list", { name: "최근 경기" });
+    const rows = homeRows(card);
+    expect(rows).toHaveLength(5);
+    const first = rows[0] as HTMLElement;
+    expect(first).toHaveTextContent("승리");
+    expect(first).toHaveTextContent("솔로 랭크");
+    expect(first).toHaveTextContent("28:10");
+    expect(first).toHaveTextContent("16");
+    expect(first).toHaveTextContent("9 / 2 / 11");
+    expect(first).toHaveTextContent("10.00");
+    expect(first).toHaveTextContent("CS 231 (8.2)");
+    expect(first).toHaveTextContent("3시간 전");
+    expect(within(first).getByRole("img", { name: "아리" })).toBeInTheDocument();
+    expect(within(first).getByRole("list", { name: "아이템" }).children).toHaveLength(7);
+    expect(within(first).getAllByTestId("empty-item")).toHaveLength(4);
+    for (const name of ["점멸", "점화", "감전", "마법"]) {
+      expect(within(first).getByRole("img", { name })).toBeInTheDocument();
+    }
+    // 홈 줄은 펼치지 않는다
+    expect(within(first).getByRole("button")).not.toHaveAttribute("aria-expanded");
+    expect(rows[1]).toHaveTextContent("패배");
+    expect(within(card).getByLabelText("최근 8판 요약")).toHaveTextContent("4승 4패");
+    expect(within(card).getByLabelText("최근 8판 요약")).toHaveTextContent("50%");
+  });
+
+  it("전체 보기는 전적 메뉴로", async () => {
+    vi.mocked(matchesApi.recent).mockResolvedValue(recent(2));
+    const card = await homeCard();
+    fireEvent.click(within(card).getByRole("button", { name: "전체 보기" }));
+    expect(screen.getByRole("heading", { level: 1, name: "전적" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "전적" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("줄을 누르면 전적 메뉴에서 그 경기를 펼친 상태로", async () => {
+    vi.mocked(matchesApi.recent).mockResolvedValue(recent(5));
+    vi.mocked(matchesApi.detail).mockResolvedValue(DETAIL);
+    const card = await homeCard();
+    await within(card).findByRole("list", { name: "최근 경기" });
+    fireEvent.click(within(homeRows(card)[2] as HTMLElement).getByRole("button"));
+    expect(screen.getByRole("heading", { level: 1, name: "전적" })).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "최근 경기" });
+    const buttons = Array.from(list.children).map(
+      (row) => within(row as HTMLElement).getAllByRole("button")[0],
+    );
+    expect(buttons[2]).toHaveAttribute("aria-expanded", "true");
+    expect(buttons.filter((b) => b?.getAttribute("aria-expanded") === "true")).toHaveLength(1);
+    await waitFor(() => expect(matchesApi.detail).toHaveBeenCalledWith(102));
+    // 한 번만 펼친다: 홈으로 갔다가 메뉴로 다시 오면 닫힌 상태
+    fireEvent.click(screen.getByRole("button", { name: "홈" }));
+    fireEvent.click(screen.getByRole("button", { name: "전적" }));
+    const again = await screen.findByRole("list", { name: "최근 경기" });
+    expect(within(again).queryAllByRole("button", { expanded: true })).toHaveLength(0);
+  });
+
+  it("불러오는 동안 스켈레톤 5줄", async () => {
+    vi.mocked(matchesApi.recent).mockReturnValue(new Promise(() => {}));
+    const card = await homeCard();
+    expect(within(card).getByLabelText("최근 전적 불러오는 중").children).toHaveLength(5);
+  });
+
+  it("0판이면 빈 상태", async () => {
+    vi.mocked(matchesApi.recent).mockResolvedValue([]);
+    const card = await homeCard();
+    expect(await within(card).findByText("최근 경기가 없어요")).toBeInTheDocument();
+    expect(within(card).queryByText("준비 중이에요")).not.toBeInTheDocument();
+  });
+
+  it("못 불러오면 한 줄 안내와 다시 시도", async () => {
+    vi.mocked(matchesApi.recent).mockRejectedValueOnce({ kind: "unavailable", message: "x" });
+    const card = await homeCard();
+    expect(await within(card).findByText("전적을 불러오지 못했어요")).toBeInTheDocument();
+    vi.mocked(matchesApi.recent).mockResolvedValue(recent(1));
+    fireEvent.click(within(card).getByRole("button", { name: "다시 시도" }));
+    await within(card).findByRole("list", { name: "최근 경기" });
   });
 });
 
 describe("빈 화면들", () => {
-  it.each(["전적"])("%s 는 연결 후 준비 중", async (name) => {
+  it("전적은 연결 후 내 최근 경기(없으면 빈 상태)", async () => {
     vi.mocked(lcu.status).mockResolvedValue("connected");
     renderApp();
     await screen.findByText("Hide on bush");
-    fireEvent.click(screen.getByRole("button", { name }));
-    expect(screen.getByRole("main")).toHaveTextContent("준비 중이에요");
+    fireEvent.click(screen.getByRole("button", { name: "전적" }));
+    expect(await screen.findByText("최근 경기가 없어요")).toBeInTheDocument();
   });
 
   it("검색은 정식 키 승인 뒤에 열린다고 알린다", () => {

@@ -10,7 +10,7 @@ interface RankCardProps {
   rank: QueueRank | null;
 }
 
-/** 솔로·자유 랭크 카드. 언랭크도 같은 모양(엠블럼 + 큰 글자 + 아래 작은 줄). 같은 격자 줄이라 높이가 같다. */
+/** 솔로·자유 랭크 카드. 언랭크도 같은 모양(엠블럼 + 티어 + LP·승패 한 줄). 같은 격자 줄이라 높이가 같다. */
 export function RankCard({ title, rank }: RankCardProps) {
   const titleId = useId();
   const tier = rank?.tier ?? null;
@@ -23,31 +23,35 @@ export function RankCard({ title, rank }: RankCardProps) {
       <h2 id={titleId} className="text-[11px] text-air-muted">
         {title}
       </h2>
-      <div className="mt-1.5 flex items-center gap-2.5">
+      {/* 홈 높이를 줄이려고 엠블럼 옆 두 줄로: 티어 / LP · 승패 승률 */}
+      <div className="mt-1 flex items-center gap-2.5">
         <RemoteImage
           src={rankedEmblemUrl(tier)}
           alt={`${tier ? tierName(tier) : UNRANKED_LABEL} 엠블럼`}
-          className="size-12 object-contain"
+          className="size-10 object-contain"
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-air-text">
             {formatTier(tier, rank?.division ?? null)}
           </p>
-          {tier && <p className="text-xs text-air-muted">{rank?.leaguePoints ?? 0} LP</p>}
+          <p className="truncate text-[11px] text-air-muted">
+            {tier ? (
+              <>
+                {rank?.leaguePoints ?? 0} LP
+                {rate !== null && (
+                  <>
+                    {" "}
+                    · {wins}승 {losses}패{" "}
+                    <span className={rate >= 50 ? "text-air-win" : "text-air-loss"}>{rate}%</span>
+                  </>
+                )}
+              </>
+            ) : (
+              <span className="text-air-faint">이번 시즌 기록이 없어요</span>
+            )}
+          </p>
         </div>
       </div>
-      <p className="mt-1.5 text-[11px] text-air-muted">
-        {tier ? (
-          rate !== null && (
-            <>
-              {wins}승 {losses}패 ·{" "}
-              <span className={rate >= 50 ? "text-air-win" : "text-air-loss"}>{rate}%</span>
-            </>
-          )
-        ) : (
-          <span className="text-air-faint">이번 시즌 기록이 없어요</span>
-        )}
-      </p>
     </section>
   );
 }

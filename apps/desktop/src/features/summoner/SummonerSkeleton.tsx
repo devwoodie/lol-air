@@ -4,14 +4,13 @@ function RankCardSkeleton() {
   return (
     <div className="rounded-xl bg-air-surface p-3">
       <div className={`h-2.5 w-12 ${BLOCK}`} />
-      <div className="mt-2 flex items-center gap-2.5">
-        <div className="size-9 rounded-lg bg-air-surface-2" />
+      <div className="mt-1.5 flex items-center gap-2.5">
+        <div className="size-10 rounded-lg bg-air-surface-2" />
         <div className="flex flex-col gap-1.5">
           <div className={`h-3 w-16 ${BLOCK}`} />
-          <div className={`h-2.5 w-10 ${BLOCK}`} />
+          <div className={`h-2.5 w-24 ${BLOCK}`} />
         </div>
       </div>
-      <div className={`mt-2 h-2.5 w-20 ${BLOCK}`} />
     </div>
   );
 }
