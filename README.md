@@ -60,6 +60,28 @@ pnpm lint
 pnpm test
 ```
 
+### 롤 없이 확인하기
+
+롤을 켤 수 없는 PC 에서는 가짜 롤 클라이언트(mock LCU)로 앱 화면을 확인한다.
+
+```bash
+pnpm mock:lcu      # 터미널 1: 가짜 롤 클라이언트
+pnpm dev:desktop   # 터미널 2: 데스크톱 앱 (2초 안에 연결)
+```
+
+mock 은 `127.0.0.1` 빈 포트에 HTTPS·웹소켓 서버를 열고, OS 임시 폴더의 `lol-air-mock/lockfile` 에 접속 정보를 쓴다. 데스크톱 앱은 **디버그 빌드에서만** 이 lockfile 을 기본 경로보다 먼저 본다(릴리스 빌드에는 없음).
+
+| 키  | 동작                                                                           |
+| --- | ------------------------------------------------------------------------------ |
+| `w` | 솔랭 승리 (+18 LP, 100 LP 를 넘으면 승급)                                      |
+| `l` | 솔랭 패배 (-16 LP, 0 아래면 강등)                                              |
+| `u` | 솔랭 배치 전 토글                                                              |
+| `i` | 프로필 아이콘 바꾸기                                                           |
+| `d` | 연결 끊기 / 다시 켜기 (서버를 닫고 lockfile 삭제 ↔ 새 포트·토큰으로 다시 열기) |
+| `q` | 종료 (Ctrl+C 도 같음, lockfile 삭제)                                           |
+
+Rust TLS 클라이언트로 직접 붙어 보려면 mock 을 켠 채 `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored`.
+
 웹 API 를 개발할 때는 `apps/web/.env.example` 을 `apps/web/.env.local` 로 복사하고 Riot 개발용 키를 넣습니다. 키는 절대 커밋하지 않습니다.
 
 ## 고지
