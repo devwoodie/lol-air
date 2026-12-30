@@ -92,7 +92,7 @@ impl RunesState {
     }
 
     /// 게임 데이터 (한 번 받아 둔다). client 가 없으면 받아 둔 것만.
-    async fn game_data(&self, client: Option<&LcuClient>) -> Option<Arc<GameData>> {
+    pub async fn game_data(&self, client: Option<&LcuClient>) -> Option<Arc<GameData>> {
         if let Some(data) = self.inner.read().await.game_data.clone() {
             return Some(data);
         }

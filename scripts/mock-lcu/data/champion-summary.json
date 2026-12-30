@@ -1,0 +1,137 @@
+[
+  {
+    "id": -1,
+    "name": "없음",
+    "alias": "None"
+  },
+  {
+    "id": 7,
+    "name": "르블랑",
+    "alias": "Leblanc"
+  },
+  {
+    "id": 24,
+    "name": "잭스",
+    "alias": "Jax"
+  },
+  {
+    "id": 51,
+    "name": "케이틀린",
+    "alias": "Caitlyn"
+  },
+  {
+    "id": 59,
+    "name": "자르반 4세",
+    "alias": "JarvanIV"
+  },
+  {
+    "id": 61,
+    "name": "오리아나",
+    "alias": "Orianna"
+  },
+  {
+    "id": 64,
+    "name": "리 신",
+    "alias": "LeeSin"
+  },
+  {
+    "id": 81,
+    "name": "이즈리얼",
+    "alias": "Ezreal"
+  },
+  {
+    "id": 86,
+    "name": "가렌",
+    "alias": "Garen"
+  },
+  {
+    "id": 89,
+    "name": "레오나",
+    "alias": "Leona"
+  },
+  {
+    "id": 99,
+    "name": "럭스",
+    "alias": "Lux"
+  },
+  {
+    "id": 103,
+    "name": "아리",
+    "alias": "Ahri"
+  },
+  {
+    "id": 104,
+    "name": "그레이브즈",
+    "alias": "Graves"
+  },
+  {
+    "id": 111,
+    "name": "노틸러스",
+    "alias": "Nautilus"
+  },
+  {
+    "id": 117,
+    "name": "룰루",
+    "alias": "Lulu"
+  },
+  {
+    "id": 121,
+    "name": "카직스",
+    "alias": "Khazix"
+  },
+  {
+    "id": 122,
+    "name": "다리우스",
+    "alias": "Darius"
+  },
+  {
+    "id": 134,
+    "name": "신드라",
+    "alias": "Syndra"
+  },
+  {
+    "id": 145,
+    "name": "카이사",
+    "alias": "Kaisa"
+  },
+  {
+    "id": 157,
+    "name": "야스오",
+    "alias": "Yasuo"
+  },
+  {
+    "id": 222,
+    "name": "징크스",
+    "alias": "Jinx"
+  },
+  {
+    "id": 236,
+    "name": "루시안",
+    "alias": "Lucian"
+  },
+  {
+    "id": 238,
+    "name": "제드",
+    "alias": "Zed"
+  },
+  {
+    "id": 245,
+    "name": "에코",
+    "alias": "Ekko"
+  },
+  {
+    "id": 266,
+    "name": "아트록스",
+    "alias": "Aatrox"
+  },
+  {
+    "id": 412,
+    "name": "쓰레쉬",
+    "alias": "Thresh"
+  },
+  {
+    "id": 875,
+    "name": "세트",
+    "alias": "Sett"
+  }
+]

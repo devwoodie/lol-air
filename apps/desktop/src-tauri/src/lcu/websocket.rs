@@ -10,9 +10,10 @@ use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 use super::client::basic_auth_value;
 use super::credentials::Credentials;
 use super::events::{
-    CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, READY_CHECK_URI, SUBSCRIBE_MESSAGE,
-    parse_event_message,
+    CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, MATCH_HISTORY_URI_PREFIX, READY_CHECK_URI,
+    SUBSCRIBE_MESSAGE, parse_event_message,
 };
+use crate::matches::state::{MATCHES_CHANGED_EVENT, handle_gameflow_phase as handle_matches_phase};
 use crate::matchmaking::handler::MatchmakingHandler;
 use crate::runes::state::{handle_gameflow_phase, handle_session_event};
 
@@ -53,7 +54,11 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
             CHAMP_SELECT_SESSION_URI => handle_session_event(&app, &event).await,
             GAMEFLOW_PHASE_URI => {
                 handle_gameflow_phase(&app, &event.data).await;
+                handle_matches_phase(&app, &event.data).await;
                 app.emit(LCU_EVENT, event)?;
+            }
+            uri if uri.starts_with(MATCH_HISTORY_URI_PREFIX) => {
+                app.emit(MATCHES_CHANGED_EVENT, ())?;
             }
             _ => app.emit(LCU_EVENT, event)?,
         }

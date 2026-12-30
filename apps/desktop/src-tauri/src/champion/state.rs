@@ -103,7 +103,7 @@ impl ChampionState {
         Ok(details)
     }
 
-    async fn item_names(&self, client: &LcuClient) -> Arc<HashMap<i64, AssetInfo>> {
+    pub async fn item_names(&self, client: &LcuClient) -> Arc<HashMap<i64, AssetInfo>> {
         if let Some(items) = self.items.read().await.clone() {
             return items;
         }

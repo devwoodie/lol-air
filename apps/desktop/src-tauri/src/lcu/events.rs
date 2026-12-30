@@ -7,13 +7,17 @@ use serde_json::Value;
 pub const SUBSCRIBE_MESSAGE: &str = r#"[5, "OnJsonApiEvent"]"#;
 
 /// 처리하는 URI. 필요한 기능이 생기면 늘린다.
-const FORWARDED_URI_PREFIXES: [&str; 5] = [
+const FORWARDED_URI_PREFIXES: [&str; 6] = [
     "/lol-summoner/v1/current-summoner",
     "/lol-ranked/v1/current-ranked-stats",
     READY_CHECK_URI,
     GAMEFLOW_PHASE_URI,
     CHAMP_SELECT_SESSION_URI,
+    MATCH_HISTORY_URI_PREFIX,
 ];
+
+/// 전적. 이런 이벤트가 실제로 오는지는 확인 필요 (게임 단계 변화로도 갱신한다)
+pub const MATCH_HISTORY_URI_PREFIX: &str = "/lol-match-history/";
 
 /// 게임 단계. 챔피언 선택이 끝났는지 판단에도 쓴다.
 pub const GAMEFLOW_PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
@@ -108,6 +112,15 @@ mod tests {
         let event = parse_event_message(text).unwrap();
         assert_eq!(event.uri, CHAMP_SELECT_SESSION_URI);
         assert_eq!(event.event_type, "Delete");
+    }
+
+    #[test]
+    fn 전적_이벤트를_고른다() {
+        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-match-history/v1/products/lol/current-summoner/matches","eventType":"Update","data":null}]"#;
+        assert_eq!(
+            parse_event_message(text).map(|e| e.uri),
+            Some("/lol-match-history/v1/products/lol/current-summoner/matches".into())
+        );
     }
 
     #[test]

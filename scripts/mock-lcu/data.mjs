@@ -1,12 +1,6 @@
 // 가짜 롤 클라이언트용 한국어 게임 데이터. 아이콘 경로는 CommunityDragon 에 실제로 있는 것.
 import { readFileSync } from "node:fs";
 
-export const CHAMPIONS = [
-  { id: -1, name: "없음", alias: "None" },
-  { id: 103, name: "아리", alias: "Ahri" },
-  { id: 134, name: "신드라", alias: "Syndra" },
-];
-
 /**
  * 룬·룬 스타일: CommunityDragon 한국어 데이터에서 뽑은 data/*.json (fetch-game-data.mjs 로 만든다).
  * 스타일에는 slots(kKeyStone / kMixedRegularSplashable / kStatMod)가 있어 룬 구조를 그릴 수 있다.
@@ -14,6 +8,9 @@ export const CHAMPIONS = [
 const readJson = (name) =>
   JSON.parse(readFileSync(new URL(`./data/${name}`, import.meta.url), "utf8"));
 const PERK_STYLES_FILE = readJson("perkstyles.json");
+
+/** GET /lol-game-data/assets/v1/champion-summary.json (챔피언 선택·가짜 전적에 나오는 챔피언만) */
+export const CHAMPIONS = readJson("champion-summary.json");
 export const PERKS = readJson("perks.json");
 
 /** GET /lol-game-data/assets/v1/perkstyles.json */

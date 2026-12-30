@@ -39,6 +39,15 @@ export const championApi = {
     invoke<unknown>("get_item_build", { championId, position }),
 };
 
+export const MATCHES_CHANGED_EVENT = "matches://changed";
+
+export const matchesApi = {
+  /** 내 최근 20판 (최근 것 먼저) */
+  recent: () => invoke<unknown>("get_recent_matches"),
+  /** 경기 상세 (10명, 우리 팀 먼저) */
+  detail: (gameId: number) => invoke<unknown>("get_match_detail", { gameId }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
@@ -96,4 +105,9 @@ export function onChampSelectChanged(handler: (payload: unknown) => void): Unsub
 
 export function onRunesApplied(handler: (payload: unknown) => void): Unsubscribe {
   return subscribe(RUNES_APPLIED_EVENT, handler);
+}
+
+/** 게임이 끝나 전적이 바뀌었을 수 있음 */
+export function onMatchesChanged(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(MATCHES_CHANGED_EVENT, handler);
 }

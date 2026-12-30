@@ -1,0 +1,158 @@
+import type { MatchResult, PlayerRow, TeamView } from "@lol-air/shared";
+import { RemoteImage } from "../../components/RemoteImage";
+import { championIconUrl } from "../../lib/cdragon";
+import { ItemSlots } from "./ItemSlots";
+import { RESULT_LABEL } from "./result";
+import { useMatchDetail } from "./queries";
+
+const NUMBER = new Intl.NumberFormat("ko-KR");
+
+function teamLabel(team: TeamView, teams: TeamView[]): string {
+  if (team.players.some((p) => p.me)) return "우리 팀";
+  if (teams.some((t) => t.players.some((p) => p.me))) return "상대 팀";
+  return team.teamId === 100 ? "블루 팀" : "레드 팀";
+}
+
+const HEAD_TONE: Record<MatchResult, string> = {
+  win: "text-air-win",
+  loss: "text-air-loss",
+  remake: "text-air-muted",
+};
+
+function DamageBar({ damage, max }: { damage: number; max: number }) {
+  const width = max > 0 ? Math.round((damage / max) * 100) : 0;
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="w-11 text-right tabular-nums">{NUMBER.format(damage)}</span>
+      <div
+        role="meter"
+        aria-label="챔피언 피해량"
+        aria-valuenow={damage}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        className="h-1.5 w-14 overflow-hidden rounded-full bg-air-surface-2"
+      >
+        <div className="h-full rounded-full bg-air-loss/80" style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Player({ player, maxDamage }: { player: PlayerRow; maxDamage: number }) {
+  const name = player.tag ? `${player.name}#${player.tag}` : player.name;
+  return (
+    <tr aria-current={player.me || undefined} className={player.me ? "bg-air-accent/[0.07]" : ""}>
+      <td className="py-1 pr-2 pl-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="relative shrink-0">
+            <RemoteImage
+              src={championIconUrl(player.championId)}
+              alt={player.championName}
+              className="size-6 rounded-md bg-[#14141a]"
+            />
+            <span className="absolute -right-1 -bottom-1 rounded bg-air-bg px-0.5 text-[9px] leading-tight text-air-muted">
+              {player.championLevel}
+            </span>
+          </span>
+          <span
+            className={`truncate ${player.me ? "font-semibold text-air-text" : "text-air-muted"}`}
+          >
+            {name || "-"}
+          </span>
+        </div>
+      </td>
+      <td className="px-1 py-1 whitespace-nowrap tabular-nums">
+        {player.kills} / {player.deaths} / {player.assists}
+        <span className="ml-1 text-[10px] text-air-faint">{player.kda}</span>
+      </td>
+      <td className="px-1 py-1">
+        <DamageBar damage={player.damage} max={maxDamage} />
+      </td>
+      <td className="px-1 py-1 text-right tabular-nums">{NUMBER.format(player.gold)}</td>
+      <td className="px-1 py-1 text-right tabular-nums">{player.cs}</td>
+      <td className="px-1 py-1 text-right tabular-nums">{player.visionScore}</td>
+      <td className="py-1 pr-2 pl-2">
+        <ItemSlots items={player.items} size="size-[18px]" />
+      </td>
+    </tr>
+  );
+}
+
+function TeamTable({
+  team,
+  teams,
+  maxDamage,
+}: {
+  team: TeamView;
+  teams: TeamView[];
+  maxDamage: number;
+}) {
+  const label = `${teamLabel(team, teams)} · ${RESULT_LABEL[team.result]}`;
+  return (
+    <table aria-label={label} className="w-full table-fixed text-[11px] text-air-muted">
+      <colgroup>
+        <col />
+        <col className="w-[92px]" />
+        <col className="w-[112px]" />
+        <col className="w-[52px]" />
+        <col className="w-[36px]" />
+        <col className="w-[34px]" />
+        <col className="w-[148px]" />
+      </colgroup>
+      <thead>
+        <tr className="text-[10px] text-air-faint">
+          <th scope="col" className={`py-1 pl-2 text-left font-semibold ${HEAD_TONE[team.result]}`}>
+            {label}
+          </th>
+          <th scope="col" className="px-1 text-left font-normal">
+            KDA
+          </th>
+          <th scope="col" className="px-1 text-left font-normal">
+            피해량
+          </th>
+          <th scope="col" className="px-1 text-right font-normal">
+            골드
+          </th>
+          <th scope="col" className="px-1 text-right font-normal">
+            CS
+          </th>
+          <th scope="col" className="px-1 text-right font-normal">
+            시야
+          </th>
+          <th scope="col" className="pl-2 text-left font-normal">
+            아이템
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {team.players.map((player, index) => (
+          <Player key={`${player.championId}-${index}`} player={player} maxDamage={maxDamage} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** 경기 상세: 두 팀 표 (우리 팀 먼저). 이름 클릭은 아직 없음(검색은 5단계) */
+export function MatchDetailView({ gameId }: { gameId: number }) {
+  const { data: detail, isError, isPending } = useMatchDetail(gameId);
+  return (
+    <section
+      aria-label="경기 상세"
+      className="flex flex-col gap-2 rounded-b-lg bg-air-surface/60 px-1 py-2"
+    >
+      {isError && <p className="px-2 text-[11px] text-air-muted">경기 상세를 불러오지 못했어요</p>}
+      {isPending && !isError && (
+        <p className="px-2 text-[11px] text-air-faint">불러오는 중이에요</p>
+      )}
+      {detail?.teams.map((team) => (
+        <TeamTable
+          key={team.teamId}
+          team={team}
+          teams={detail.teams}
+          maxDamage={detail.maxDamage}
+        />
+      ))}
+    </section>
+  );
+}

@@ -29,6 +29,8 @@ import {
   GAME_DATA_PATH,
   GAMEFLOW_PHASE_PATH,
   GAME_VERSION_PATH,
+  MATCH_GAME_PATH,
+  MATCH_LIST_PATH,
   MY_SELECTION_PATH,
   PERK_INVENTORY_PATH,
   PERK_PAGES_PATH,
@@ -45,6 +47,7 @@ import {
   toggleFull,
   updatePage,
 } from "./perks.mjs";
+import { makeGame, matchListBody } from "./matches.mjs";
 import { openServer } from "./server.mjs";
 import {
   acceptReadyCheck,
@@ -74,6 +77,15 @@ const EVERYONE_READY_MS = 1_000;
 const RESET_AFTER_MS = 3_000;
 
 let state = initialState();
+
+/** 가짜 최근 전적 (최근 것 먼저). [m] 으로 하나씩 앞에 더한다. [d] 로 끊어도 남긴다 */
+const ITEM_IDS = new Set(ITEMS.map((item) => item.id));
+const STARTED_AT = Date.now();
+const RECENT_GAMES = 20;
+let games = Array.from({ length: RECENT_GAMES }, (_, index) =>
+  makeGame({ index, now: STARTED_AT, me: state.summoner, availableItems: ITEM_IDS }),
+);
+let addedGames = 0;
 let server = null;
 let busy = false;
 const timers = new Set();
@@ -174,6 +186,16 @@ const routes = [
     },
   ],
   ["GET", exact(`${GAME_DATA_PATH}/summoner-spells.json`), () => ok(SUMMONER_SPELLS)],
+  // 쿼리(begIndex·endIndex)는 보지 않고 최근 20판
+  ["GET", exact(MATCH_LIST_PATH), () => ok(matchListBody(games, state.summoner.puuid))],
+  [
+    "GET",
+    new RegExp(`^${escape(MATCH_GAME_PATH)}/(\\d+)$`),
+    ({ params: [id] }) => {
+      const game = games.find((g) => g.gameId === Number(id));
+      return game ? ok(game) : notFound("game not found");
+    },
+  ],
   [
     "PATCH",
     exact(MY_SELECTION_PATH),
@@ -242,6 +264,7 @@ function printUsage() {
   );
   print("    [g] 게임 시작(챔피언 선택 중이면 끝내고 게임 중으로)");
   print("    [s] 내 스펠 바꾸기(사람이 클라이언트에서 바꾼 것처럼)  [f] 룬 페이지 칸 가득 토글");
+  print("    [m] 새 경기 하나 추가(게임이 끝난 것처럼, 앱 전적 목록 갱신 확인용)");
   print("    [d] 연결 끊기/다시 켜기  [q] 종료");
 }
 
@@ -320,6 +343,29 @@ function champSelectAction(key) {
   return setChampSelect(null, "Delete", "챔피언 선택 끝");
 }
 
+/** [m] 방금 끝난 경기 하나를 더하고, 게임이 끝난 것처럼 알린다 */
+function addMatch() {
+  addedGames += 1;
+  const game = makeGame({
+    index: -addedGames,
+    now: Date.now(),
+    createdAt: Date.now() - 30 * 60_000,
+    me: state.summoner,
+    availableItems: ITEM_IDS,
+  });
+  games = [game, ...games];
+  if (state.inGame) state = { ...state, inGame: false };
+  server?.publish(GAMEFLOW_PHASE_PATH, "EndOfGame");
+  server?.publish(MATCH_LIST_PATH, matchListBody(games, state.summoner.puuid), "Update");
+  server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+  const mine = game.participantIdentities.find((i) => i.player.puuid === state.summoner.puuid);
+  const me = game.participants.find((p) => p.participantId === mine?.participantId);
+  const champion = CHAMPIONS.find((c) => c.id === me?.championId)?.name ?? me?.championId;
+  print(
+    `새 경기 → ${champion} ${me?.stats.win ? "승리" : "패배"} (gameId ${game.gameId}, 전적 ${games.length}판)`,
+  );
+}
+
 const ACTIONS = {
   w: () => update(win(state), RANKED_PATH, rankedStatsBody, "승리"),
   l: () => update(lose(state), RANKED_PATH, rankedStatsBody, "패배"),
@@ -332,6 +378,7 @@ const ACTIONS = {
   e: () => champSelectAction("e"),
   s: () => champSelectAction("s"),
   g: () => champSelectAction("g"),
+  m: addMatch,
   f: () => {
     state = { ...state, perks: toggleFull(state.perks) };
     print(`칸 가득 토글 → ${describePerks(state.perks)}`);

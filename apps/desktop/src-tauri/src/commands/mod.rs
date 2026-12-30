@@ -6,10 +6,13 @@ use crate::champion::details::ChampionDetails;
 use crate::champion::items::ItemBuild;
 use crate::champion::state::{CDRAGON_CHARACTERS, ChampionError, ChampionState};
 use crate::lcu::api;
+use crate::lcu::client::LcuClient;
 use crate::lcu::error::LcuError;
 use crate::lcu::models::{RankedStats, Summoner};
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
+use crate::matches::state::{MatchError, MatchesState};
+use crate::matches::view::{Lookups, MatchDetail, MatchSummary};
 use crate::patch::{self, GameVersion};
 use crate::runes::apply::RuneError;
 use crate::runes::state::RunesState;
@@ -117,4 +120,57 @@ pub async fn get_item_build(
             CDRAGON_CHARACTERS,
         )
         .await
+}
+
+/// 이름·아이콘 표와 내 puuid 를 모아 전적 함수에 넘긴다
+async fn with_match_context<T>(
+    lcu: &LcuState,
+    runes: &RunesState,
+    champions: &ChampionState,
+    run: impl AsyncFnOnce(&LcuClient, Option<&str>, &Lookups<'_>) -> Result<T, MatchError>,
+) -> Result<T, MatchError> {
+    let client = lcu.client().await.ok_or(MatchError::NotConnected)?;
+    let puuid = api::fetch_current_summoner(&client)
+        .await
+        .ok()
+        .map(|summoner| summoner.puuid);
+    let game_data = runes.game_data(Some(&client)).await;
+    let items = champions.item_names(&client).await;
+    let lookups = Lookups {
+        champions: game_data.as_ref().map(|d| &d.champions),
+        spells: game_data.as_ref().map(|d| &d.spells),
+        perks: game_data.as_ref().map(|d| &d.perks),
+        styles: game_data.as_ref().map(|d| &d.styles),
+        items: Some(&*items),
+    };
+    run(&client, puuid.as_deref(), &lookups).await
+}
+
+/// 내 최근 20판 (최근 것 먼저)
+#[tauri::command]
+pub async fn get_recent_matches(
+    lcu: State<'_, LcuState>,
+    runes: State<'_, RunesState>,
+    champions: State<'_, ChampionState>,
+    matches: State<'_, MatchesState>,
+) -> Result<Vec<MatchSummary>, MatchError> {
+    with_match_context(&lcu, &runes, &champions, async |client, puuid, lookups| {
+        matches.recent(client, puuid, lookups).await
+    })
+    .await
+}
+
+/// 경기 상세(10명, 우리 팀 먼저). 경기별로 캐시
+#[tauri::command]
+pub async fn get_match_detail(
+    lcu: State<'_, LcuState>,
+    runes: State<'_, RunesState>,
+    champions: State<'_, ChampionState>,
+    matches: State<'_, MatchesState>,
+    game_id: i64,
+) -> Result<MatchDetail, MatchError> {
+    with_match_context(&lcu, &runes, &champions, async |client, puuid, lookups| {
+        matches.detail(client, game_id, puuid, lookups).await
+    })
+    .await
 }

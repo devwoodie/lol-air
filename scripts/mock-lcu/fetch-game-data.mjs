@@ -2,6 +2,7 @@
 // 필요한 필드만 뽑아 data/ 에 쓴다. mock 은 이 파일만 읽고 실행 중에는 네트워크를 쓰지 않는다.
 // 실행: node scripts/mock-lcu/fetch-game-data.mjs (패치로 룬이 바뀌었을 때만)
 import { mkdir, writeFile } from "node:fs/promises";
+import { MATCH_CHAMPION_IDS, MATCH_ITEM_IDS } from "./roster.mjs";
 
 const SOURCE =
   "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/ko_kr/v1";
@@ -64,9 +65,18 @@ async function main() {
     const text = await response.text();
     for (const match of text.matchAll(/"Items\/(\d+)"/g)) recommendedIds.add(Number(match[1]));
   }
+  // 가짜 전적에 쓰는 아이템도 (패치로 없어진 id 는 빠진다)
+  const wanted = new Set([...recommendedIds, ...MATCH_ITEM_IDS]);
   const items = (await download("items.json"))
-    .filter((item) => recommendedIds.has(item.id))
+    .filter((item) => wanted.has(item.id))
     .map(({ id, name, iconPath }) => ({ id, name, iconPath }));
+  const missingItems = MATCH_ITEM_IDS.filter((id) => !items.some((item) => item.id === id));
+
+  // 챔피언 선택(아리·신드라)과 가짜 전적에 나오는 챔피언 이름
+  const summaryIds = new Set([-1, ...CHAMPION_IDS, ...MATCH_CHAMPION_IDS]);
+  const championSummary = (await download("champion-summary.json"))
+    .filter((champion) => summaryIds.has(champion.id))
+    .map(({ id, name, alias }) => ({ id, name, alias }));
 
   await mkdir(OUT, { recursive: true });
   await mkdir(new URL("champions/", OUT), { recursive: true });
@@ -77,11 +87,18 @@ async function main() {
     );
   }
   await writeFile(new URL("items.json", OUT), `${JSON.stringify(items, null, 2)}\n`);
+  await writeFile(
+    new URL("champion-summary.json", OUT),
+    `${JSON.stringify(championSummary, null, 2)}\n`,
+  );
   await writeFile(new URL("perkstyles.json", OUT), `${JSON.stringify(slim, null, 2)}\n`);
   await writeFile(new URL("perks.json", OUT), `${JSON.stringify(slimPerks, null, 2)}\n`);
   process.stdout.write(
-    `스타일 ${slim.styles.length}개, 룬 ${slimPerks.length}개, 챔피언 ${slimChampions.length}개, 아이템 ${items.length}개를 data/ 에 썼습니다.\n`,
+    `스타일 ${slim.styles.length}개, 룬 ${slimPerks.length}개, 챔피언 ${slimChampions.length}개(이름 ${championSummary.length}개), 아이템 ${items.length}개를 data/ 에 썼습니다.\n`,
   );
+  if (missingItems.length > 0) {
+    process.stdout.write(`이번 패치에 없는 가짜 전적 아이템(빠짐): ${missingItems.join(", ")}\n`);
+  }
 }
 
 main().catch((error) => {
