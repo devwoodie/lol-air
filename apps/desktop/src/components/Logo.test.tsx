@@ -34,4 +34,20 @@ describe("Logo", () => {
   it("기본(sm)은 타이틀 바용 10px", () => {
     expect(renderLogo()).toHaveClass("h-2.5", "w-auto");
   });
+
+  it("기본은 움직이지 않는다", () => {
+    const logo = renderLogo();
+    expect(logo.querySelector("[class*='animate-']")).toBeNull();
+  });
+
+  it("animated 면 바람을 왼쪽부터 그리고(pathLength 1) 글자가 밀려온다", () => {
+    render(<Logo size="lg" animated />);
+    const logo = screen.getByRole("img", { name: "LOL.AIR" });
+    const wind = logo.querySelector(`path[d="${WIND_PATH}"]`);
+    expect(wind).toHaveAttribute("pathLength", "1");
+    expect(wind).toHaveClass("animate-logo-wind", "motion-reduce:animate-none");
+    const word = logo.querySelector(".animate-logo-word");
+    expect(word).toHaveClass("motion-reduce:animate-none");
+    expect(word?.querySelector(`path[d="${WORDMARK.lol}"]`)).not.toBeNull();
+  });
 });

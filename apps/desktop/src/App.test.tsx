@@ -11,11 +11,19 @@ function openInfo() {
 }
 
 describe("App", () => {
-  it("앱 이름과 연결 대기 상태를 보여 준다", () => {
+  it("가운데에 움직이는 로고를 보여 준다", () => {
     render(<App />);
     const heading = screen.getByRole("heading", { name: "LOL.AIR" });
-    expect(heading.querySelector("svg")).not.toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
+    const logo = heading.querySelector("svg");
+    expect(logo).not.toBeNull();
+    expect(logo?.querySelector(".animate-logo-wind")).not.toBeNull();
+  });
+
+  it("연결 대기 상태를 두 줄로 알린다", () => {
+    render(<App />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("롤 클라이언트를 기다리는 중");
+    expect(status).toHaveTextContent("League of Legends를 켜면 자동으로 연결돼요");
   });
 
   it("메인 화면에는 비보증 문구가 없다", () => {

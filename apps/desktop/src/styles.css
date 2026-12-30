@@ -21,6 +21,53 @@
   --color-air-win-bg: #28344e;
   --color-air-loss: #e8576c;
   --color-air-loss-bg: #4a2d35;
+
+  /* 대기 화면 로고 (한 바퀴 4.5초): 바람 그리기 0~23%(약 1초), 글자 20~30%,
+     87%까지 함께 머문 뒤(약 2.6초) 87~100% 함께 사라짐(약 0.6초) */
+  --animate-logo-wind: logo-wind 4.5s infinite;
+  --animate-logo-word: logo-word 4.5s infinite;
+
+  @keyframes logo-wind {
+    0% {
+      stroke-dashoffset: 1;
+      opacity: 0;
+      animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    1% {
+      stroke-dashoffset: 1;
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    23%,
+    87% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+      animation-timing-function: ease-in;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
+
+  @keyframes logo-word {
+    0%,
+    20% {
+      opacity: 0;
+      transform: translateX(calc(var(--logo-shift, 6px) * -1));
+      animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    30%,
+    87% {
+      opacity: 1;
+      transform: translateX(0);
+      animation-timing-function: ease-in;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+  }
 }
 
 html,
