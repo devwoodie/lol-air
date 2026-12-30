@@ -4,3 +4,4 @@ dist
 .next
 target
 apps/desktop/src-tauri/gen
+*.generated.ts

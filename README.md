@@ -30,6 +30,7 @@
 | [riot-policy](docs/riot-policy.md)   | Riot 정책과 제약                 |
 | [distribution](docs/distribution.md) | 빌드·배포                        |
 | [roadmap](docs/roadmap.md)           | 만드는 순서와 완료 기준          |
+| [brand](docs/brand.md)               | 이름, 색, 아이콘, 로고, 글꼴     |
 
 ## 레포 구조
 
@@ -65,4 +66,4 @@ pnpm test
 
 LOL.AIR isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-LOL.AIR 는 Riot Games 의 보증을 받지 않았으며, Riot Games 또는 Riot Games 자산의 제작·관리에 공식적으로 관여하는 누구의 견해나 의견도 반영하지 않습니다. Riot Games 및 관련 모든 자산은 Riot Games, Inc. 의 상표 또는 등록 상표입니다.
+LOL.AIR는 Riot Games의 보증을 받지 않았으며, Riot Games 또는 Riot Games 자산의 제작·관리에 공식적으로 관여하는 누구의 견해나 의견도 반영하지 않습니다. Riot Games 및 관련 모든 자산은 Riot Games, Inc.의 상표 또는 등록 상표입니다.

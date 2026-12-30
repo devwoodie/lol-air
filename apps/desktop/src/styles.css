@@ -1,11 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-air-bg: #0b0d12;
-  --color-air-surface: #141821;
-  --color-air-text: #e8ebf1;
-  --color-air-muted: #8a93a6;
-  --color-air-accent: #5ad1e6;
+  /* 바탕: 보랏빛 도는 어두운 회색 */
+  --color-air-bg: #1c1c21;
+  --color-air-side: #17171b; /* 타이틀 바·왼쪽 메뉴 */
+  --color-air-surface: #26262e; /* 카드 */
+  --color-air-surface-2: #31313b; /* 카드 안 칸 */
+
+  /* 글자 */
+  --color-air-text: #dfe1e8;
+  --color-air-muted: #9e9eb0;
+  --color-air-faint: #6b6b7d;
+
+  /* 대표 색: 글래시어 */
+  --color-air-accent: #b4ecf7;
+  --color-air-on-accent: #0b1a1f;
+
+  /* 승패 */
+  --color-air-win: #5c8ef0;
+  --color-air-win-bg: #28344e;
+  --color-air-loss: #e8576c;
+  --color-air-loss-bg: #4a2d35;
 }
 
 html,
@@ -19,7 +34,8 @@ body {
   background: var(--color-air-bg);
   color: var(--color-air-text);
   font-family:
-    "Pretendard",
+    "Pretendard Variable",
+    Pretendard,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
