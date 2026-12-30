@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Page = "home" | "matches" | "runes" | "search" | "settings";
+export type Page = "home" | "search" | "champion" | "matches" | "settings";
 
 interface NavigationState {
   page: Page;

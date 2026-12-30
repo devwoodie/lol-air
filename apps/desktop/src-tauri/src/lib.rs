@@ -1,13 +1,16 @@
+mod champion;
 mod clock;
 mod commands;
 mod error_body;
 mod lcu;
 mod live;
 mod matchmaking;
+mod patch;
 mod runes;
 mod settings;
 mod spells;
 
+use champion::state::ChampionState;
 use lcu::watcher::{LcuState, watch};
 use runes::state::RunesState;
 use settings::store::SettingsState;
@@ -20,6 +23,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(LcuState::default())
         .manage(RunesState::default())
+        .manage(ChampionState::default())
         .setup(|app| {
             app.manage(SettingsState::load(app.handle())?);
             tauri::async_runtime::spawn(watch(app.handle().clone()));
@@ -34,6 +38,9 @@ pub fn run() {
             commands::get_champ_select,
             commands::apply_rune_page,
             commands::get_rune_styles,
+            commands::get_game_version,
+            commands::get_champion_details,
+            commands::get_item_build,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

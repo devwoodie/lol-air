@@ -1,0 +1,217 @@
+[
+  {
+    "id": 1056,
+    "name": "도란의 반지",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/1056_Mage_T1_DoransRing.png"
+  },
+  {
+    "id": 1082,
+    "name": "암흑의 인장",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/1082_Mage_T1_DarkSeal.png"
+  },
+  {
+    "id": 2003,
+    "name": "체력 물약",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/AutoAtlas/SmallIcons/2003_HealthPotion_64px.Milkshake_Items_2026.png"
+  },
+  {
+    "id": 2033,
+    "name": "부패 물약",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/2033_Class_T1_CorruptingPotion.png"
+  },
+  {
+    "id": 3020,
+    "name": "마법사의 신발",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3020_Class_T2_SorcerersShoes.png"
+  },
+  {
+    "id": 3089,
+    "name": "라바돈의 죽음모자",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3089_Mage_T3_Deathcap.png"
+  },
+  {
+    "id": 3102,
+    "name": "밴시의 장막",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3102_Mage_T3_BansheesVeil.png"
+  },
+  {
+    "id": 3111,
+    "name": "헤르메스의 발걸음",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3111_Class_T2_MercurysTreads.png"
+  },
+  {
+    "id": 3112,
+    "name": "수호자의 보주",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3112_ARAM_T1_GuardiansOrb.png"
+  },
+  {
+    "id": 3116,
+    "name": "라일라이의 수정홀",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3116_Mage_T3_RylajsCrystalScepter.png"
+  },
+  {
+    "id": 3135,
+    "name": "공허의 지팡이",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3135_Mage_T3_VoidStaff.png"
+  },
+  {
+    "id": 3157,
+    "name": "존야의 모래시계",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3157_Mage_T3_ZhonyasHourglass.png"
+  },
+  {
+    "id": 3158,
+    "name": "명석함의 아이오니아 장화",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3158_Class_T2_IonianBootsofLucidity.png"
+  },
+  {
+    "id": 3165,
+    "name": "모렐로노미콘",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3165_Mage_T3_Morellonomicon.png"
+  },
+  {
+    "id": 3802,
+    "name": "사라진 양피지",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3802_Mage_Tier2_LostChapter.png"
+  },
+  {
+    "id": 3850,
+    "name": "주문도둑의 검",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3850_Mage_T1_SpellthiefsEdge.png"
+  },
+  {
+    "id": 3858,
+    "name": "고대유물 방패",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3858_Tank_T1_RelicShield.png"
+  },
+  {
+    "id": 4628,
+    "name": "지평선의 초점",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/4628_Mage_T3_HorizonFocus.png"
+  },
+  {
+    "id": 4629,
+    "name": "우주의 추진력",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/4629_Mage_T3_CosmicDrive.png"
+  },
+  {
+    "id": 4637,
+    "name": "악마의 포옹",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/4637_Mage_T3_DemonicEmbrace.png"
+  },
+  {
+    "id": 4645,
+    "name": "그림자불꽃",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/4645_Shadowflame.png"
+  },
+  {
+    "id": 6653,
+    "name": "리안드리의 고통",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/6653_Mage_T4_LiandrysAnguish.png"
+  },
+  {
+    "id": 6655,
+    "name": "루덴의 메아리",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/6655_Mage_T4_LudensTempest.png"
+  },
+  {
+    "id": 6656,
+    "name": "만년서리",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/6656_Mage_T4_Everfrost.png"
+  },
+  {
+    "id": 771001,
+    "name": "속도의 장화",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/1001_Boots_of_Speed_Jade.png"
+  },
+  {
+    "id": 771028,
+    "name": "루비 수정",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/771028_Ruby_Crystal.png"
+  },
+  {
+    "id": 771052,
+    "name": "증폭의 고서",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/771052_Amplifying_Tome.png"
+  },
+  {
+    "id": 772041,
+    "name": "수정 플라스크",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/772041_Crystalline_Flask.png"
+  },
+  {
+    "id": 773001,
+    "name": "심연의 홀",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3001_Abyssal_Scepter_Jade.png"
+  },
+  {
+    "id": 773003,
+    "name": "대천사의 지팡이",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773003_Archangels_Staff.png"
+  },
+  {
+    "id": 773010,
+    "name": "수호자 카탈리스트",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3010_Catalyst_the_Protector.png"
+  },
+  {
+    "id": 773020,
+    "name": "마법사의 신발",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773020_Sorcerers_Shoes.png"
+  },
+  {
+    "id": 773027,
+    "name": "영겁의 지팡이",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3027_Guinsoos_Rod_of_Oblivion.png"
+  },
+  {
+    "id": 773070,
+    "name": "여신의 눈물",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773070_Tear_of_the_Goddess.png"
+  },
+  {
+    "id": 773089,
+    "name": "라바돈의 죽음모자",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773089_Rabadons_Deathcap.png"
+  },
+  {
+    "id": 773102,
+    "name": "밴시의 장막",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773102_BansheesVeil.png"
+  },
+  {
+    "id": 773128,
+    "name": "죽음불꽃 손아귀",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/AutoAtlas/LargeIcons/3128_Deathfire_Grasp.png"
+  },
+  {
+    "id": 773135,
+    "name": "공허의 지팡이",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773135_Void_Staff.png"
+  },
+  {
+    "id": 773151,
+    "name": "리안드리의 고통",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3151_Liandrys_Lament.png"
+  },
+  {
+    "id": 773152,
+    "name": "고대인의 의지",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/2008_Tome_of_Combat_Mastery.png"
+  },
+  {
+    "id": 773157,
+    "name": "존야의 모래시계",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773157_Zhonyas_Hourglass.png"
+  },
+  {
+    "id": 773158,
+    "name": "명석함의 아이오니아 장화",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/773158_Ionian_Boots_of_Lucidity.png"
+  },
+  {
+    "id": 773165,
+    "name": "모렐로노미콘",
+    "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/3165_Noxusnomicon.png"
+  }
+]

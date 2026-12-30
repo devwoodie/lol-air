@@ -41,6 +41,8 @@ export function initialState() {
     readyCheck: null,
     /** 챔피언 선택 세션. 없으면 null (GET 은 404) */
     champSelect: null,
+    /** [g] 로 게임 중 (gameflow InProgress) */
+    inGame: false,
     perks: initialPerks(),
   };
 }
@@ -152,6 +154,7 @@ export function clearReadyCheck(state) {
 /** GET /lol-gameflow/v1/gameflow-phase */
 export function gameflowPhase(state) {
   if (state.champSelect) return "ChampSelect";
+  if (state.inGame) return "InProgress";
   if (!state.readyCheck) return "None";
   return state.readyCheck.state === "EveryoneReady" ? "ChampSelect" : "ReadyCheck";
 }

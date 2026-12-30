@@ -16,3 +16,8 @@ export function rankedEmblemUrl(tier: string | null): string {
   const name = tier ? tier.toLowerCase() : "unranked";
   return `${BASE}/rcp-fe-lol-shared-components/global/default/${name}.png`;
 }
+
+/** 챔피언 얼굴(정사각 아이콘, 실제 주소 200 확인) */
+export function championIconUrl(championId: number): string {
+  return `${BASE}/rcp-be-lol-game-data/global/default/v1/champion-icons/${championId}.png`;
+}

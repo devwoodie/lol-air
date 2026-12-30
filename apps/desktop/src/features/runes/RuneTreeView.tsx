@@ -34,9 +34,11 @@ function Cell({ cell, size }: { cell: RuneCell; size: string }) {
   );
 }
 
-function Row({ row }: { row: RuneRow }) {
+function Row({ row, compact }: { row: RuneRow; compact: boolean }) {
+  // 좁은 칸에서도 아이콘 크기(38/28/22)는 그대로, 핵심 줄(4개까지) 간격만 줄인다
+  const gap = compact && row.kind === "keystone" ? "gap-1" : "gap-3.5";
   return (
-    <ul className="flex items-center justify-center gap-3.5">
+    <ul className={`flex items-center justify-center ${gap}`}>
       {row.cells.map((cell, index) => (
         <Cell key={`${cell.rune.id}-${index}`} cell={cell} size={ICON_SIZE[row.kind]} />
       ))}
@@ -52,27 +54,30 @@ interface ColumnProps {
   /** 주 룬만 핵심 줄이 있다. 나머지 열은 그 자리를 비워 아래 3줄이 가로로 맞는다 */
   keystone?: RuneRow;
   rows: RuneRow[];
+  compact: boolean;
 }
 
-function Column({ label, title, icon, caption, keystone, rows }: ColumnProps) {
+function Column({ label, title, icon, caption, keystone, rows, compact }: ColumnProps) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="grid grid-rows-[24px_56px_repeat(3,44px)] items-center justify-items-center rounded-[10px] bg-white/[0.025] px-2 py-2.5"
+      className={`grid grid-rows-[24px_56px_repeat(3,44px)] items-center justify-items-center rounded-[10px] bg-white/[0.025] py-2.5 ${compact ? "px-1" : "px-2"}`}
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold text-air-text">
         {icon && <RuneIcon rune={icon} className="size-[18px]" />}
         {title}
-        {caption && <span className="text-[11px] font-medium text-air-muted">{caption}</span>}
+        {caption && !compact && (
+          <span className="text-[11px] font-medium text-air-muted">{caption}</span>
+        )}
       </div>
       {keystone ? (
-        <Row row={keystone} />
+        <Row row={keystone} compact={compact} />
       ) : (
         <span aria-hidden="true" data-testid="keystone-spacer" />
       )}
       {rows.map((row, index) => (
-        <Row key={index} row={row} />
+        <Row key={index} row={row} compact={compact} />
       ))}
     </div>
   );
@@ -106,18 +111,24 @@ function SpellsFoot({ spells }: { spells: SpellsView }) {
 export function RuneTreeView({
   page,
   spells,
+  compact = false,
 }: {
   page: Recommendation | null;
   spells: SpellsView | null;
+  /** 좁은 칸(룬·아이템 한 화면): 열 안쪽 여백·핵심 줄 간격을 줄이고 열 이름 옆 설명을 뺀다 */
+  compact?: boolean;
 }) {
   const { data: styles } = useRuneStyles();
   const tree = styles && page ? buildRuneTree(styles, page) : null;
   if (!tree && !spells) return null;
   const [keystone, ...primaryRows] = tree?.primary.rows ?? [];
   return (
-    <section aria-label="룬 구조" className="grid gap-3 rounded-xl bg-air-surface px-4 pt-3.5 pb-3">
+    <section
+      aria-label="룬 구조"
+      className={`grid gap-3 rounded-xl bg-air-surface pt-3.5 pb-3 ${compact ? "px-3" : "px-4"}`}
+    >
       {tree && (
-        <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-2.5">
+        <div className={`grid grid-cols-[1.25fr_1fr_1fr] ${compact ? "gap-2" : "gap-2.5"}`}>
           <Column
             label={`주 룬 · ${tree.primary.style.name}`}
             title={tree.primary.style.name}
@@ -125,6 +136,7 @@ export function RuneTreeView({
             caption="주 룬"
             keystone={keystone}
             rows={primaryRows}
+            compact={compact}
           />
           <Column
             label={`보조 룬 · ${tree.secondary.style.name}`}
@@ -132,8 +144,9 @@ export function RuneTreeView({
             icon={tree.secondary.style}
             caption="보조 룬"
             rows={tree.secondary.rows}
+            compact={compact}
           />
-          <Column label="파편" title="파편" rows={tree.shards} />
+          <Column label="파편" title="파편" rows={tree.shards} compact={compact} />
         </div>
       )}
       {spells && <SpellsFoot spells={spells} />}

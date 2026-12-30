@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ChampSelectViewSchema, RuneStyleSchema, RunesAppliedEventSchema } from "./runes";
+import {
+  ChampSelectViewSchema,
+  ChampionDetailsSchema,
+  ItemBuildSchema,
+  RuneStyleSchema,
+  RunesAppliedEventSchema,
+} from "./runes";
 
 const rune = (id: number, name: string) => ({ id, name, iconUrl: null });
 
@@ -66,5 +72,32 @@ describe("챔피언 선택 스키마", () => {
     expect(RuneStyleSchema.safeParse({ ...style, slots: [{ kind: "x", perks: [] }] }).success).toBe(
       false,
     );
+  });
+
+  it("챔피언 정보와 추천 아이템", () => {
+    expect(
+      ChampionDetailsSchema.parse({
+        id: 103,
+        name: "아리",
+        title: "구미호",
+        alias: "Ahri",
+        iconUrl: null,
+        skills: [{ key: "Q", name: "현혹의 구슬", description: "한 줄\n둘째 줄", iconUrl: null }],
+      }).skills[0]?.key,
+    ).toBe("Q");
+    const build = ItemBuildSchema.parse({
+      starting: [
+        [
+          { item: rune(1056, "도란의 반지"), count: 1 },
+          { item: rune(2003, "체력 물약"), count: 2 },
+        ],
+      ],
+      stages: [[rune(6655, "루덴의 메아리")]],
+    });
+    expect(build.starting[0]?.[1]?.count).toBe(2);
+    expect(
+      ItemBuildSchema.safeParse({ starting: [[{ item: rune(1, "x"), count: 0 }]], stages: [] })
+        .success,
+    ).toBe(false);
   });
 });

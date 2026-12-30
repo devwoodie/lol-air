@@ -1,14 +1,15 @@
-import type { ComponentType } from "react";
+import { useEffect, type ComponentType } from "react";
 import { TitleBar } from "./components/TitleBar";
+import { ChampionPage } from "./features/champion/ChampionPage";
+import { useSelectedChampionSync } from "./features/champion/useSelectedChampionSync";
+import { primeAudio } from "./lib/chime";
 import { useConnectionSync } from "./features/connection/useConnectionSync";
 import { HomePage } from "./features/home/HomePage";
 import { MatchesPage } from "./features/matches/MatchesPage";
 import { SideNav } from "./features/navigation/SideNav";
 import { useNavigationStore, type Page } from "./features/navigation/store";
 import { useLeaveHiddenPages } from "./features/navigation/useLeaveHiddenPages";
-import { RunesPage } from "./features/runes/RunesPage";
 import { useChampSelectSync } from "./features/runes/useChampSelect";
-import { useOpenRunesOnChampSelect } from "./features/runes/useOpenRunesOnChampSelect";
 import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { useReadyCheckSync } from "./features/matchmaking/useReadyCheckSync";
@@ -18,10 +19,18 @@ import { useLcuQuerySync } from "./features/summoner/queries";
 const PAGES: Record<Page, ComponentType> = {
   home: HomePage,
   matches: MatchesPage,
-  runes: RunesPage,
+  champion: ChampionPage,
   search: SearchPage,
   settings: SettingsPage,
 };
+
+/** 웹뷰 자동재생 정책: 첫 클릭 때 오디오를 깨워 둔다 (효과음용) */
+function usePrimeAudioOnFirstClick() {
+  useEffect(() => {
+    window.addEventListener("pointerdown", primeAudio, { once: true });
+    return () => window.removeEventListener("pointerdown", primeAudio);
+  }, []);
+}
 
 function App() {
   useConnectionSync();
@@ -29,7 +38,8 @@ function App() {
   useSettingsSync();
   useReadyCheckSync();
   useChampSelectSync();
-  useOpenRunesOnChampSelect();
+  usePrimeAudioOnFirstClick();
+  useSelectedChampionSync();
   useLeaveHiddenPages();
   const page = useNavigationStore((state) => state.page);
   const CurrentPage = PAGES[page];

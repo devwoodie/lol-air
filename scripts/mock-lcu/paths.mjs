@@ -11,3 +11,4 @@ export const PERK_INVENTORY_PATH = "/lol-perks/v1/inventory";
 export const CURRENT_PAGE_PATH = "/lol-perks/v1/currentpage";
 export const GAME_DATA_PATH = "/lol-game-data/assets/v1";
 export const MY_SELECTION_PATH = "/lol-champ-select/v1/session/my-selection";
+export const GAME_VERSION_PATH = "/lol-patch/v1/game-version";

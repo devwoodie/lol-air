@@ -66,3 +66,15 @@ export const SUMMONER_SPELLS = [
 export function spellName(id) {
   return SUMMONER_SPELLS.find((spell) => spell.id === id)?.name ?? String(id);
 }
+
+/** GET /lol-game-data/assets/v1/items.json (아리·신드라 추천 아이템에 나오는 것만) */
+export const ITEMS = readJson("items.json");
+
+/** GET /lol-game-data/assets/v1/champions/{id}.json (아리·신드라만, 없으면 null) */
+export function championDetails(championId) {
+  try {
+    return readJson(`champions/${championId}.json`);
+  } catch {
+    return null;
+  }
+}

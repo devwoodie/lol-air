@@ -1,0 +1,287 @@
+//! 챔피언 정보·추천 아이템 받기와 캐시(챔피언별, 앱 실행 중).
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::Value;
+use thiserror::Error;
+use tokio::sync::RwLock;
+
+use crate::error_body::{ErrorKind, serialize_as_error_body};
+use crate::lcu::client::LcuClient;
+use crate::runes::assets::{AssetInfo, parse_asset_map};
+
+use super::details::{ChampionDetails, parse_champion};
+use super::items::{ItemBuild, build_item_view, parse_item_build};
+
+pub const ITEMS_PATH: &str = "/lol-game-data/assets/v1/items.json";
+/// CommunityDragon 게임 파일 (비공식, 패치 때 구조가 바뀔 수 있음)
+pub const CDRAGON_CHARACTERS: &str = "https://raw.communitydragon.org/latest/game/data/characters";
+const CDRAGON_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub fn champion_path(champion_id: i64) -> String {
+    format!("/lol-game-data/assets/v1/champions/{champion_id}.json")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ChampionError {
+    #[error("롤 클라이언트에 연결되어 있지 않습니다")]
+    NotConnected,
+    #[error("챔피언 정보를 불러오지 못했어요")]
+    NotFound,
+    #[error("추천 아이템을 불러오지 못했어요")]
+    ItemsUnavailable,
+}
+
+impl ErrorKind for ChampionError {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::NotConnected => "notConnected",
+            Self::NotFound => "notFound",
+            Self::ItemsUnavailable => "itemsUnavailable",
+        }
+    }
+}
+
+serialize_as_error_body!(ChampionError);
+
+pub async fn fetch_details(
+    client: &LcuClient,
+    champion_id: i64,
+) -> Result<ChampionDetails, ChampionError> {
+    let value = client
+        .get_json(&champion_path(champion_id))
+        .await
+        .map_err(|_| ChampionError::NotFound)?;
+    parse_champion(&value).ok_or(ChampionError::NotFound)
+}
+
+async fn fetch_bin(cdragon_base: &str, alias: &str) -> Option<Value> {
+    let alias = alias.to_lowercase();
+    if alias.is_empty() {
+        return None;
+    }
+    let url = format!("{cdragon_base}/{alias}/{alias}.bin.json");
+    let http = reqwest::Client::builder()
+        .timeout(CDRAGON_TIMEOUT)
+        .build()
+        .ok()?;
+    http.get(url)
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()
+}
+
+/// 받아 둔 챔피언 정보·아이템 이름·추천 아이템
+#[derive(Default)]
+pub struct ChampionState {
+    details: RwLock<HashMap<i64, ChampionDetails>>,
+    builds: RwLock<HashMap<(i64, String), ItemBuild>>,
+    items: RwLock<Option<Arc<HashMap<i64, AssetInfo>>>>,
+}
+
+impl ChampionState {
+    pub async fn details(
+        &self,
+        client: &LcuClient,
+        champion_id: i64,
+    ) -> Result<ChampionDetails, ChampionError> {
+        if let Some(found) = self.details.read().await.get(&champion_id) {
+            return Ok(found.clone());
+        }
+        let details = fetch_details(client, champion_id).await?;
+        self.details
+            .write()
+            .await
+            .insert(champion_id, details.clone());
+        Ok(details)
+    }
+
+    async fn item_names(&self, client: &LcuClient) -> Arc<HashMap<i64, AssetInfo>> {
+        if let Some(items) = self.items.read().await.clone() {
+            return items;
+        }
+        // 이름을 못 받아도 아이콘 없이 id 로는 보여 줄 수 있게 빈 목록으로 둔다(다음에 다시 시도)
+        match client.get_json(ITEMS_PATH).await {
+            Ok(value) => {
+                let items = Arc::new(parse_asset_map(&value));
+                *self.items.write().await = Some(items.clone());
+                items
+            }
+            Err(_) => Arc::new(HashMap::new()),
+        }
+    }
+
+    /// 협곡 일반 추천 아이템. 포지션별로 캐시한다.
+    pub async fn item_build(
+        &self,
+        client: &LcuClient,
+        champion_id: i64,
+        position: Option<&str>,
+        cdragon_base: &str,
+    ) -> Result<ItemBuild, ChampionError> {
+        let key = (champion_id, position.unwrap_or_default().to_owned());
+        if let Some(found) = self.builds.read().await.get(&key) {
+            return Ok(found.clone());
+        }
+        let details = self.details(client, champion_id).await?;
+        let bin = fetch_bin(cdragon_base, &details.alias)
+            .await
+            .ok_or(ChampionError::ItemsUnavailable)?;
+        let raw = parse_item_build(&bin, position).ok_or(ChampionError::ItemsUnavailable)?;
+        let build = build_item_view(&raw, &*self.item_names(client).await);
+        self.builds.write().await.insert(key, build.clone());
+        Ok(build)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lcu::credentials::Credentials;
+    use serde_json::json;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const AHRI_CHAMPION: &str = include_str!("fixtures/ahri_champion.json");
+    const AHRI_ITEMS: &str = include_str!("fixtures/ahri_item_recommendations.json");
+
+    async fn lcu(champion: ResponseTemplate) -> (MockServer, LcuClient) {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(champion_path(103)))
+            .respond_with(champion)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(ITEMS_PATH))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                { "id": 6655, "name": "루덴의 메아리", "iconPath": "/lol-game-data/assets/ASSETS/Items/Icons2D/6655_Mage_T4_LudensTempest.png" },
+                { "id": 2003, "name": "체력 물약" }
+            ])))
+            // 캐시: 많아야 한 번
+            .expect(0..=1)
+            .mount(&server)
+            .await;
+        let credentials = Credentials {
+            port: 0,
+            token: "t".into(),
+        };
+        let client = LcuClient::with_base_url(&server.uri(), &credentials).unwrap();
+        (server, client)
+    }
+
+    fn ahri_ok() -> ResponseTemplate {
+        ResponseTemplate::new(200).set_body_raw(AHRI_CHAMPION, "application/json")
+    }
+
+    async fn cdragon(bin: ResponseTemplate) -> MockServer {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/ahri/ahri.bin.json"))
+            .respond_with(bin)
+            .expect(1)
+            .mount(&server)
+            .await;
+        server
+    }
+
+    #[tokio::test]
+    async fn 챔피언_정보를_받고_캐시한다() {
+        let (_lcu, client) = lcu(ahri_ok()).await;
+        let state = ChampionState::default();
+        assert_eq!(state.details(&client, 103).await.unwrap().title, "구미호");
+        assert_eq!(state.details(&client, 103).await.unwrap().skills.len(), 5);
+    }
+
+    #[tokio::test]
+    async fn 챔피언_정보가_없으면_not_found() {
+        let (_lcu, client) = lcu(ResponseTemplate::new(404)).await;
+        assert_eq!(
+            ChampionState::default().details(&client, 103).await,
+            Err(ChampionError::NotFound)
+        );
+    }
+
+    #[tokio::test]
+    async fn 추천_아이템을_받아_이름을_붙이고_캐시한다() {
+        let (_lcu, client) = lcu(ahri_ok()).await;
+        let dragon =
+            cdragon(ResponseTemplate::new(200).set_body_raw(AHRI_ITEMS, "application/json")).await;
+        let state = ChampionState::default();
+        let build = state
+            .item_build(&client, 103, Some("middle"), &dragon.uri())
+            .await
+            .unwrap();
+        assert_eq!(build.stages[0][0].name, "루덴의 메아리");
+        assert!(
+            build.stages[0][0]
+                .icon_url
+                .as_deref()
+                .unwrap()
+                .ends_with("6655_mage_t4_ludenstempest.png")
+        );
+        assert_eq!(build.starting[0][1].item.name, "체력 물약");
+        assert_eq!(build.starting[0][1].count, 2);
+        // 두 번째는 캐시 (CommunityDragon·items.json 을 다시 부르지 않는다: expect(1))
+        assert_eq!(
+            state
+                .item_build(&client, 103, Some("middle"), &dragon.uri())
+                .await
+                .unwrap(),
+            build
+        );
+    }
+
+    #[tokio::test]
+    async fn 게임_파일을_못_받거나_못_읽으면_불러오지_못함() {
+        let (_lcu, client) = lcu(ahri_ok()).await;
+        let failing = cdragon(ResponseTemplate::new(500)).await;
+        assert_eq!(
+            ChampionState::default()
+                .item_build(&client, 103, None, &failing.uri())
+                .await,
+            Err(ChampionError::ItemsUnavailable)
+        );
+        let changed =
+            cdragon(ResponseTemplate::new(200).set_body_json(json!({ "new": "shape" }))).await;
+        assert_eq!(
+            ChampionState::default()
+                .item_build(&client, 103, None, &changed.uri())
+                .await,
+            Err(ChampionError::ItemsUnavailable)
+        );
+    }
+
+    #[test]
+    fn 오류는_kind_와_문구로() {
+        assert_eq!(
+            serde_json::to_value(ChampionError::ItemsUnavailable).unwrap(),
+            json!({ "kind": "itemsUnavailable", "message": "추천 아이템을 불러오지 못했어요" })
+        );
+    }
+
+    /// `pnpm mock:lcu` 를 켠 채 `cargo test -- --ignored` 로 실행 (CommunityDragon 에 실제로 요청)
+    #[tokio::test]
+    #[ignore = "pnpm mock:lcu 가 켜져 있고 인터넷이 되어야 한다"]
+    async fn mock_lcu_와_실제_communitydragon_으로_아리_추천_아이템() {
+        let lockfile = std::env::temp_dir().join("lol-air-mock").join("lockfile");
+        let content = std::fs::read_to_string(lockfile).expect("mock lockfile");
+        let credentials = crate::lcu::credentials::parse_lockfile(&content).unwrap();
+        let client = LcuClient::connect(&credentials).unwrap();
+        let state = ChampionState::default();
+        let build = state
+            .item_build(&client, 103, Some("middle"), CDRAGON_CHARACTERS)
+            .await
+            .unwrap();
+        assert!(!build.starting.is_empty());
+        assert!(!build.stages.is_empty());
+        assert!(!build.stages[0][0].name.is_empty());
+    }
+}

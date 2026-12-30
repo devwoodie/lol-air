@@ -13,7 +13,9 @@ import {
 } from "./champ-select.mjs";
 import {
   CHAMPIONS,
+  ITEMS,
   PERKS,
+  championDetails,
   SUMMONER_SPELLS,
   perkStylesBody,
   recommendedPages,
@@ -26,6 +28,7 @@ import {
   CURRENT_PAGE_PATH,
   GAME_DATA_PATH,
   GAMEFLOW_PHASE_PATH,
+  GAME_VERSION_PATH,
   MY_SELECTION_PATH,
   PERK_INVENTORY_PATH,
   PERK_PAGES_PATH,
@@ -140,6 +143,8 @@ const routes = [
   ],
   ["POST", exact(ACCEPT_PATH), acceptByApp],
   ["GET", exact(GAMEFLOW_PHASE_PATH), () => ok(gameflowPhase(state))],
+  // 실제 클라이언트 응답 모양(문자열)은 확인 필요
+  ["GET", exact(GAME_VERSION_PATH), () => ok("16.24.735.1234")],
   [
     "GET",
     exact(CHAMP_SELECT_SESSION_PATH),
@@ -159,6 +164,15 @@ const routes = [
   ["GET", exact(`${GAME_DATA_PATH}/perks.json`), () => ok(PERKS)],
   ["GET", exact(`${GAME_DATA_PATH}/perkstyles.json`), () => ok(perkStylesBody())],
   ["GET", exact(`${GAME_DATA_PATH}/champion-summary.json`), () => ok(CHAMPIONS)],
+  ["GET", exact(`${GAME_DATA_PATH}/items.json`), () => ok(ITEMS)],
+  [
+    "GET",
+    /^\/lol-game-data\/assets\/v1\/champions\/(\d+)\.json$/,
+    ({ params: [id] }) => {
+      const champion = championDetails(Number(id));
+      return champion ? ok(champion) : notFound("champion not found");
+    },
+  ],
   ["GET", exact(`${GAME_DATA_PATH}/summoner-spells.json`), () => ok(SUMMONER_SPELLS)],
   [
     "PATCH",
@@ -199,7 +213,7 @@ async function stop() {
   const current = server;
   server = null;
   cancelTimers();
-  state = { ...clearReadyCheck(state), champSelect: null };
+  state = { ...clearReadyCheck(state), champSelect: null, inGame: false };
   await rm(LOCKFILE, { force: true });
   if (current) await current.close();
 }
@@ -223,7 +237,10 @@ function printUsage() {
   print("");
   print("키: [w] 승리 +18LP  [l] 패배 -16LP  [u] 솔랭 배치 전 토글  [i] 프로필 아이콘 바꾸기");
   print("    [r] 게임 잡힘(10초 안에 수락 안 하면 만료)  [x] 클라이언트에서 직접 거절");
-  print("    [c] 챔피언 선택 시작(미드)  [p] 내 챔피언 고정(아리 ↔ 신드라)  [e] 챔피언 선택 끝");
+  print(
+    "    [c] 챔피언 선택 시작(미드)  [p] 내 챔피언 고정(아리 ↔ 신드라)  [e] 챔피언 선택 끝 / 게임 끝",
+  );
+  print("    [g] 게임 시작(챔피언 선택 중이면 끝내고 게임 중으로)");
   print("    [s] 내 스펠 바꾸기(사람이 클라이언트에서 바꾼 것처럼)  [f] 룬 페이지 칸 가득 토글");
   print("    [d] 연결 끊기/다시 켜기  [q] 종료");
 }
@@ -276,11 +293,26 @@ function changeSpells(next, who) {
   print(`스펠 바뀜(${who}): D ${spellName(d)} / F ${spellName(f)}`);
 }
 
+/** 게임 단계만 바꾸고 알린다 */
+function setInGame(inGame, label) {
+  state = { ...state, inGame };
+  server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+  print(`${label} → 게임 단계 ${gameflowPhase(state)}`);
+}
+
 function champSelectAction(key) {
   if (key === "c") {
     if (state.champSelect) return print("이미 챔피언 선택 중입니다. [e] 로 끝내세요.");
+    if (state.inGame) setInGame(false, "게임 끝");
     return setChampSelect(startChampSelect(), "Create", "챔피언 선택 시작(미드)");
   }
+  if (key === "g") {
+    // 챔피언 선택 중이면 끝내고 게임 시작
+    if (state.champSelect) setChampSelect(null, "Delete", "챔피언 선택 끝");
+    if (state.inGame) return print("이미 게임 중입니다. [e] 로 게임을 끝내세요.");
+    return setInGame(true, "게임 시작");
+  }
+  if (key === "e" && !state.champSelect && state.inGame) return setInGame(false, "게임 끝");
   if (!state.champSelect) return print("챔피언 선택 중이 아닙니다. [c] 로 시작하세요.");
   if (key === "p")
     return setChampSelect(lockNextChampion(state.champSelect), "Update", "챔피언 고정");
@@ -299,6 +331,7 @@ const ACTIONS = {
   p: () => champSelectAction("p"),
   e: () => champSelectAction("e"),
   s: () => champSelectAction("s"),
+  g: () => champSelectAction("g"),
   f: () => {
     state = { ...state, perks: toggleFull(state.perks) };
     print(`칸 가득 토글 → ${describePerks(state.perks)}`);

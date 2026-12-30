@@ -79,3 +79,30 @@ export const RuneStyleSchema = z.object({
   slots: z.array(RuneSlotSchema),
 });
 export type RuneStyle = z.infer<typeof RuneStyleSchema>;
+
+/** get_champion_details 의 스킬 한 줄 (설명은 태그를 걷어 낸 텍스트, 줄바꿈 \n) */
+export const SkillSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  iconUrl: z.string().nullable(),
+});
+export type Skill = z.infer<typeof SkillSchema>;
+
+/** get_champion_details: 이름·칭호·얼굴·스킬 (클라이언트 언어) */
+export const ChampionDetailsSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  title: z.string(),
+  alias: z.string(),
+  iconUrl: z.string().nullable(),
+  skills: z.array(SkillSchema),
+});
+export type ChampionDetails = z.infer<typeof ChampionDetailsSchema>;
+
+/** get_item_build: Riot 게임 속 추천 아이템 (시작 조합 + 단계별 후보) */
+export const ItemBuildSchema = z.object({
+  starting: z.array(z.array(z.object({ item: RuneInfoSchema, count: z.number().int().min(1) }))),
+  stages: z.array(z.array(RuneInfoSchema)),
+});
+export type ItemBuild = z.infer<typeof ItemBuildSchema>;

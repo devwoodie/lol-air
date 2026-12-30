@@ -2,11 +2,15 @@
 
 use tauri::{AppHandle, Emitter, State};
 
+use crate::champion::details::ChampionDetails;
+use crate::champion::items::ItemBuild;
+use crate::champion::state::{CDRAGON_CHARACTERS, ChampionError, ChampionState};
 use crate::lcu::api;
 use crate::lcu::error::LcuError;
 use crate::lcu::models::{RankedStats, Summoner};
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
+use crate::patch::{self, GameVersion};
 use crate::runes::apply::RuneError;
 use crate::runes::state::RunesState;
 use crate::runes::styles::RuneStyleView;
@@ -76,4 +80,41 @@ pub async fn get_rune_styles(
 ) -> Result<Vec<RuneStyleView>, RuneError> {
     let client = lcu.client().await;
     Ok(runes.style_tree(client.as_ref()).await)
+}
+
+/// 롤 패치 버전: 연결돼 있으면 클라이언트, 아니면 Data Dragon 최신. 둘 다 안 되면 null.
+#[tauri::command]
+pub async fn get_game_version(lcu: State<'_, LcuState>) -> Result<Option<GameVersion>, LcuError> {
+    let client = lcu.client().await;
+    Ok(patch::game_version(client.as_ref(), patch::DDRAGON_VERSIONS_URL).await)
+}
+
+/// 챔피언 정보(이름·칭호·얼굴·스킬). 클라이언트 언어로.
+#[tauri::command]
+pub async fn get_champion_details(
+    lcu: State<'_, LcuState>,
+    champions: State<'_, ChampionState>,
+    champion_id: i64,
+) -> Result<ChampionDetails, ChampionError> {
+    let client = lcu.client().await.ok_or(ChampionError::NotConnected)?;
+    champions.details(&client, champion_id).await
+}
+
+/// Riot 게임 속 추천 아이템(협곡 일반, 포지션이 있으면 그 포지션용)
+#[tauri::command]
+pub async fn get_item_build(
+    lcu: State<'_, LcuState>,
+    champions: State<'_, ChampionState>,
+    champion_id: i64,
+    position: Option<String>,
+) -> Result<ItemBuild, ChampionError> {
+    let client = lcu.client().await.ok_or(ChampionError::NotConnected)?;
+    champions
+        .item_build(
+            &client,
+            champion_id,
+            position.as_deref(),
+            CDRAGON_CHARACTERS,
+        )
+        .await
 }

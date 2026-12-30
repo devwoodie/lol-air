@@ -62,6 +62,9 @@ Tauri 이벤트·명령
 | `get_champ_select`                 | 명령   | 지금 챔피언 선택 상태 (위와 같은 모양)                                                                                                                                 |
 | `apply_rune_page`                  | 명령   | 추천 `index` 를 "LOL.AIR 챔피언" 페이지에 쓴다                                                                                                                         |
 | `get_rune_styles`                  | 명령   | 룬 구조: 스타일별 `{ id, name, iconUrl, slots: [{ kind: keystone\|regular\|statMod, perks }] }` (perkstyles.json 의 slots)                                             |
+| `get_game_version`                 | 명령   | 롤 패치 `{ version: "16.24", latest }` — 연결돼 있으면 클라이언트 버전, 아니면 Data Dragon 최신(`latest: true`), 둘 다 안 되면 null                                    |
+| `get_champion_details`             | 명령   | `championId` → 이름·칭호·얼굴·스킬(P·Q·W·E·R, 설명은 태그를 걷어 낸 텍스트)                                                                                            |
+| `get_item_build`                   | 명령   | `championId`, `position` → Riot 게임 속 추천 아이템 `{ starting: [[{ item, count }]], stages: [[item]] }`                                                              |
 
 쓰는 LCU 엔드포인트 (공식 문서가 없어 **실제 클라이언트로 확인 필요**)
 
@@ -79,6 +82,9 @@ Tauri 이벤트·명령
 | `GET /lol-perks/v1/pages`·`/inventory`                                              | id·name·isEditable·isDeletable / ownedPageCount                                                                                                                  |
 | `POST /lol-perks/v1/pages`, `PUT /lol-perks/v1/pages/{id}`                          | `{ name, primaryStyleId, subStyleId, selectedPerkIds(9), current: true }` (PUT 은 id 포함)                                                                       |
 | `PUT /lol-perks/v1/currentpage`                                                     | 본문은 페이지 id                                                                                                                                                 |
+| `GET /lol-patch/v1/game-version`                                                    | 클라이언트 버전 문자열("16.24.735.1234" 모양, 확인 필요) → 앞 두 자리                                                                                            |
+| `GET /lol-game-data/assets/v1/champions/{id}.json`                                  | name·title·alias·squarePortraitPath·passive·spells[](spellKey·name·description·abilityIconPath)                                                                  |
+| `GET /lol-game-data/assets/v1/items.json`                                           | 아이템 id·name·iconPath (클라이언트 언어)                                                                                                                        |
 | 웹소켓 `OnJsonApiEvent` (위 URI)                                                    | 값이 바뀌면 화면이 다시 불러온다                                                                                                                                 |
 
 #### 자동 수락·게임 잡힘 알림 (`src-tauri/src/matchmaking`, `src/settings`)
@@ -89,6 +95,7 @@ Tauri 이벤트·명령
 2. 게임 잡힘 알림이 켜져 있으면 데스크톱 알림 "게임을 찾았어요"(본문: 3초 뒤 자동으로 수락 / 클라이언트에서 수락) + OS 기본 알림음.
 3. 자동 수락이 켜져 있으면 3초(고정, `AUTO_ACCEPT_DELAY`) 뒤 ready-check 를 다시 GET 해서 아직 InProgress·None 일 때만 accept POST. 그 사이 사용자가 직접 수락·거절했으면 아무것도 하지 않는다.
 4. 화면에는 바뀐 상태만 `matchmaking://ready-check` 로 보낸다(홈 상단 한 줄).
+5. 효과음: 화면이 `matchmaking://ready-check` 의 "찾음"을 받으면 Web Audio 로 합성한 2음 차임(약 0.5초)을 한 번 낸다(같은 수락 창에서는 한 번, "게임 잡힘 알림" 이 켜져 있을 때만). 파일이 없고, 웹뷰 자동재생 정책 때문에 앱 첫 클릭 때 AudioContext 를 깨워 둔다. 창이 숨겨진 상태에서도 재생되는지는 확인 필요. OS 알림음이 안 나는 경우(개발 빌드·알림 권한 꺼짐·집중 모드)에도 소리가 나게 하려는 것.
 
 설정은 tauri-plugin-store 의 `settings.json` 하나에 저장하고 Rust 가 주인이다. 기본값: 자동 수락 꺼짐, 게임 잡힘 알림 켜짐. 저장값이 틀리면 기본값을 쓰고, 모르는 필드(예전 `delaySec` 등)는 무시하고 읽는다.
 알림·설정 저장은 Rust 에서만 쓰므로 웹뷰 capabilities 에 플러그인 권한을 따로 열지 않았다.
@@ -112,6 +119,15 @@ Tauri 이벤트·명령
 #### 룬 구조 보기
 
 룬 화면에서 적용된 카드(없으면 맨 앞 카드)의 페이지를 게임처럼 3열로 보여 준다: 주 룬(핵심 줄 + 일반 3줄), 보조 룬(보조 스타일 일반 3줄 중 2개), 파편(3줄). 구조는 `perkstyles.json` 의 `styles[].slots`(type `kKeyStone` / `kMixedRegularSplashable` / `kStatMod`)로 만들고, 파편은 같은 id 가 여러 줄에 있어서 페이지 마지막 3개를 파편 1·2·3줄 순서로 맞춘다. CommunityDragon ko_kr 데이터로 구조를 확인했다(각 스타일 = 핵심 1줄 + 일반 3줄 + 파편 3줄).
+
+#### 선택 챔피언 화면 (`src-tauri/src/champion`, `src/features/champion`)
+
+- 메뉴: 연결 전 숨김, 연결됐지만 아직 안 골랐으면 비활성, 고르면(확정 또는 고르려는 챔피언) 그 챔피언 얼굴·이름. 챔피언 선택마다 챔피언을 처음 고를 때 한 번 이 화면으로 옮긴다.
+- 챔피언 선택이 끝나도(게임 중·게임 끝) 마지막 챔피언으로 남는다(화면 쪽 저장소). 다음 선택에서 새 챔피언을 고르면 바뀌고, 롤 연결이 끊기면 비운다. 끝난 뒤 룬 카드는 보기 전용이다.
+- 탭: 룬·아이템(기본) / 스킬. 룬·아이템은 960x640 창에서 스크롤 없이 두 열 — 왼쪽 룬(추천 카드는 핵심 룬만, 구조·스펠), 오른쪽 아이템(시작 아이템·추천 순서 세로 목록, 넘치면 이 열만 스크롤). 게임이 시작돼도 같은 탭.
+- 스킬 설명의 게임 태그(`<br>`, `<magicDamage>` 등)는 Rust 에서 걷어 내 텍스트로 넘기고, 화면은 HTML 로 넣지 않는다.
+
+**추천 아이템 출처와 위험**: Riot 게임 속 추천 아이템(상점 "추천")은 공식 API 가 없어 CommunityDragon 의 게임 파일 `https://raw.communitydragon.org/latest/game/data/characters/{alias}/{alias}.bin.json` 에서 `ItemRecommendationOverrideSet` → `mOverrides[]` 중 `mMapID 11 · CLASSIC`(내 포지션 `mPosition` 이 있으면 그것, 없으면 포지션 없는 것)을 읽는다. `StartingItemBundles` 가 시작 아이템, `mRecItemRanges` 가 추천 순서. CommunityDragon 은 비공식이라 패치 때 경로·구조가 바뀔 수 있다. 대응: 관대하게 읽고 못 읽으면 "추천 아이템을 불러오지 못했어요" 빈 상태, 챔피언·포지션별로 앱 실행 중 캐시, 실제 아리 데이터 일부를 테스트 픽스처로 두어 구조 변화를 테스트로 잡는다. 칼바람(mMapID 12, ARAM)은 아직 다루지 않는다.
 
 #### 점멸 위치 (`src-tauri/src/spells`)
 

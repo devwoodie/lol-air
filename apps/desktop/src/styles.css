@@ -72,10 +72,18 @@
 
 @layer base {
   /* Tailwind v4 기본은 button 커서가 default. 누를 수 있는 건 모두 손가락으로 */
-  button:not(:disabled),
+  button:not(:disabled):not([aria-disabled="true"]),
   [role="button"]:not([aria-disabled="true"]),
-  [role="switch"]:not(:disabled),
-  [role="radio"]:not(:disabled),
+  [role="switch"]:not(:disabled):not([aria-disabled="true"]),
+  [role="radio"]:not(:disabled):not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  a[href],
+  label[for],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
   summary {
     cursor: pointer;
   }

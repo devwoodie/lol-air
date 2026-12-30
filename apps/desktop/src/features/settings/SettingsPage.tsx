@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { PageLayout } from "../../components/PageLayout";
 import { appVersion } from "../../lib/tauri";
+import { GameVersionRow } from "./GameVersionRow";
 import { LegalNotice } from "./LegalNotice";
 import { MatchSettingsRows } from "./MatchSettingsRows";
 import { RuneAutoApplyRow } from "./RuneAutoApplyRow";
@@ -42,6 +43,7 @@ export function SettingsPage() {
             <span className="text-xs text-air-text">버전</span>
             <AppVersion />
           </div>
+          <GameVersionRow />
           <LegalNotice />
         </SettingsSection>
       </div>
