@@ -1,0 +1,44 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+/**
+ * Tauri 명령·이벤트 얇은 래퍼. 테스트에서는 이 모듈을 모킹한다.
+ * 응답 검증(zod)은 쓰는 쪽(features)에서 한다.
+ */
+
+export const LCU_STATUS_EVENT = "lcu://status";
+export const LCU_EVENT = "lcu://event";
+
+export const lcu = {
+  status: () => invoke<unknown>("lcu_status"),
+  currentSummoner: () => invoke<unknown>("get_current_summoner"),
+  rankedStats: () => invoke<unknown>("get_ranked_stats"),
+};
+
+type Unsubscribe = () => void;
+
+/** 이벤트 구독. 돌려받은 함수를 부르면 해제한다(구독이 끝나기 전에 불러도 안전). */
+function subscribe(event: string, handler: (payload: unknown) => void): Unsubscribe {
+  let unlisten: Unsubscribe | null = null;
+  let cancelled = false;
+  listen<unknown>(event, (message) => handler(message.payload))
+    .then((stop) => {
+      if (cancelled) stop();
+      else unlisten = stop;
+    })
+    .catch(() => {
+      // Tauri 밖(브라우저 미리보기 등)에서는 이벤트가 없다
+    });
+  return () => {
+    cancelled = true;
+    unlisten?.();
+  };
+}
+
+export function onLcuStatus(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(LCU_STATUS_EVENT, handler);
+}
+
+export function onLcuEvent(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(LCU_EVENT, handler);
+}

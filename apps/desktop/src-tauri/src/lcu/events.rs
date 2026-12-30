@@ -1,0 +1,93 @@
+//! LCU 웹소켓(WAMP) 메시지. `[8, "OnJsonApiEvent", {uri, eventType, data}]` 중 필요한 것만 고른다.
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// 구독 메시지 (WAMP SUBSCRIBE)
+pub const SUBSCRIBE_MESSAGE: &str = r#"[5, "OnJsonApiEvent"]"#;
+
+/// 1단계에서 화면에 넘기는 URI. 다음 단계에서 늘린다.
+const FORWARDED_URI_PREFIXES: [&str; 2] = [
+    "/lol-summoner/v1/current-summoner",
+    "/lol-ranked/v1/current-ranked-stats",
+];
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LcuEvent {
+    pub uri: String,
+    pub event_type: String,
+    pub data: Value,
+}
+
+/// 웹소켓 텍스트 메시지를 읽어 넘길 이벤트면 Some.
+pub fn parse_event_message(text: &str) -> Option<LcuEvent> {
+    let message: Value = serde_json::from_str(text).ok()?;
+    let [opcode, topic, payload] = message.as_array()?.as_slice() else {
+        return None;
+    };
+    if opcode.as_u64() != Some(8) || topic.as_str() != Some("OnJsonApiEvent") {
+        return None;
+    }
+    let uri = payload.get("uri")?.as_str()?;
+    if !FORWARDED_URI_PREFIXES
+        .iter()
+        .any(|prefix| uri.starts_with(prefix))
+    {
+        return None;
+    }
+    Some(LcuEvent {
+        uri: uri.to_owned(),
+        event_type: payload
+            .get("eventType")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        data: payload.get("data").cloned().unwrap_or(Value::Null),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn 소환사_이벤트를_고른다() {
+        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-summoner/v1/current-summoner","eventType":"Update","data":{"summonerLevel":100}}]"#;
+        assert_eq!(
+            parse_event_message(text),
+            Some(LcuEvent {
+                uri: "/lol-summoner/v1/current-summoner".into(),
+                event_type: "Update".into(),
+                data: json!({ "summonerLevel": 100 }),
+            })
+        );
+    }
+
+    #[test]
+    fn 랭크_이벤트를_고른다() {
+        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-ranked/v1/current-ranked-stats","eventType":"Update","data":null}]"#;
+        let event = parse_event_message(text).expect("랭크 이벤트");
+        assert_eq!(event.uri, "/lol-ranked/v1/current-ranked-stats");
+        assert_eq!(event.data, Value::Null);
+    }
+
+    #[test]
+    fn 다른_uri_는_버린다() {
+        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-gameflow/v1/gameflow-phase","eventType":"Update","data":"Lobby"}]"#;
+        assert_eq!(parse_event_message(text), None);
+    }
+
+    #[test]
+    fn 형식이_다르면_버린다() {
+        assert_eq!(parse_event_message(""), None);
+        assert_eq!(parse_event_message("not json"), None);
+        assert_eq!(parse_event_message(r#"[0,"session",1,"x"]"#), None);
+        assert_eq!(parse_event_message(r#"[8,"OnJsonApiEvent"]"#), None);
+        assert_eq!(
+            parse_event_message(r#"[8,"OnJsonApiEvent",{"eventType":"Update"}]"#),
+            None
+        );
+    }
+}

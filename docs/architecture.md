@@ -28,10 +28,43 @@ React 화면 ──invoke/event──▶ Rust ──HTTPS(127.0.0.1, 자체 서�
                                   ──HTTPS 127.0.0.1:2999──────────▶ Live Client Data API
 ```
 
-- Rust 가 lockfile(또는 프로세스 인자)에서 포트·토큰을 읽어 연결한다. 클라이언트가 꺼지면 대기, 켜지면 다시 연결.
 - 웹소켓으로 매칭 수락 창·챔피언 선택·게임 상태 이벤트를 받아 화면에 전달한다.
 - 자동 수락·룬·스펠 적용도 Rust 가 LCU 에 요청한다.
 - 내 전적(최근 20판·상세)은 LCU 로컬 API 로 가져온다. Riot API 키가 필요 없다.
+
+#### LCU 연결 (`apps/desktop/src-tauri/src/lcu`)
+
+| 항목      | 내용                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 접속 정보 | 1순위 `LeagueClientUx` 프로세스 인자 `--app-port=`·`--remoting-auth-token=` (설치 경로 무관), 2순위 기본 경로 lockfile `이름:pid:port:password:protocol` |
+| lockfile  | Mac `/Applications/League of Legends.app/Contents/LoL/lockfile`, Windows `C:\Riot Games\League of Legends\lockfile`                                      |
+| 인증      | Basic `riot:{token}`. 자체 서명 인증서 예외는 `127.0.0.1` LCU 클라이언트(HTTP·웹소켓)에만                                                                |
+| 감시      | 2초마다 프로세스 확인. 찾으면 소환사 조회로 준비됐는지 확인하고, 실패하면 다음 감시 때 다시 시도                                                         |
+| 상태      | `waiting`(처음부터 없음) / `connected` / `disconnected`(연결됐다가 꺼짐)                                                                                 |
+| 웹소켓    | `wss://127.0.0.1:{port}` 에 `[5, "OnJsonApiEvent"]` 구독, 끊기면 다음 감시 때 다시 연결                                                                  |
+
+Tauri 이벤트·명령
+
+| 이름                   | 종류   | 내용                                                                                                |
+| ---------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `lcu://status`         | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                         |
+| `lcu://event`          | 이벤트 | `{ uri, eventType, data }`. 1단계는 소환사·랭크 URI 만 전달                                         |
+| `lcu_status`           | 명령   | 지금 상태                                                                                           |
+| `get_current_summoner` | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                        |
+| `get_ranked_stats`     | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null) |
+
+쓰는 LCU 엔드포인트 (공식 문서가 없어 **실제 클라이언트로 확인 필요**)
+
+| 엔드포인트                                | 쓰는 필드                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /lol-summoner/v1/current-summoner`   | gameName, tagLine, profileIconId, summonerLevel, puuid                                  |
+| `GET /lol-ranked/v1/current-ranked-stats` | queueMap.RANKED_SOLO_5x5 / RANKED_FLEX_SR 의 tier, division, leaguePoints, wins, losses |
+| 웹소켓 `OnJsonApiEvent` (위 두 URI)       | 값이 바뀌면 화면이 다시 불러온다                                                        |
+
+#### 이미지
+
+CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 `rcp-be-lol-game-data/.../v1/profile-icons/{id}.jpg`, 티어 엠블럼 `rcp-fe-lol-static-assets/.../ranked-emblem/emblem-{tier}.png` (경로 **확인 필요**). 못 받으면 회색 자리.
+지금은 `tauri.conf.json` 의 CSP 가 null 이라 그대로 로드된다. 나중에 CSP 를 켤 때 `img-src` 에 `https://raw.communitydragon.org` 를 허용해야 한다.
 
 ### 2. 앱 ↔ Vercel ↔ Riot API (소환사 검색)
 
