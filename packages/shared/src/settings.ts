@@ -8,6 +8,10 @@ import { z } from "zod";
 /** 자동 수락까지 기다리는 시간(초). 고정값이며 Rust 의 AUTO_ACCEPT_DELAY 와 같다. */
 export const AUTO_ACCEPT_DELAY_SEC = 3;
 
+export const FLASH_KEYS = ["keep", "D", "F"] as const;
+export const FlashKeySchema = z.enum(FLASH_KEYS);
+export type FlashKey = z.infer<typeof FlashKeySchema>;
+
 /** 모르는 필드(예전 delaySec 등)는 버리고 읽는다. */
 export const SettingsSchema = z.object({
   autoAccept: z.object({
@@ -20,6 +24,8 @@ export const SettingsSchema = z.object({
   runeAutoApply: z.object({
     enabled: z.boolean(),
   }),
+  /** 점멸 위치: 그대로(끔) / D(spell1) / F(spell2). 챔피언 확정 때 점멸이 반대 칸이면 바꾼다 */
+  flashKey: FlashKeySchema,
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -28,12 +34,14 @@ export interface SettingsPatch {
   autoAccept?: Partial<Settings["autoAccept"]>;
   matchFoundNotify?: Partial<Settings["matchFoundNotify"]>;
   runeAutoApply?: Partial<Settings["runeAutoApply"]>;
+  flashKey?: FlashKey;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   autoAccept: { enabled: false },
   matchFoundNotify: { enabled: true },
   runeAutoApply: { enabled: true },
+  flashKey: "keep",
 };
 
 /**

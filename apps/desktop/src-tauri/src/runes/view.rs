@@ -30,6 +30,14 @@ pub struct RecommendationView {
     pub applicable: bool,
 }
 
+/// 지금 스펠 두 칸 (D = spell1, F = spell2)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpellsView {
+    pub d: RuneInfo,
+    pub f: RuneInfo,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChampSelectView {
@@ -45,9 +53,11 @@ pub struct ChampSelectView {
     pub applied_index: Option<usize>,
     /// 칸 가득 참·적용 실패 안내
     pub error: Option<RuneError>,
+    /// 지금 내 스펠 (D = spell1, F = spell2)
+    pub spells: Option<SpellsView>,
 }
 
-fn info(id: i64, map: &HashMap<i64, AssetInfo>) -> RuneInfo {
+pub fn info(id: i64, map: &HashMap<i64, AssetInfo>) -> RuneInfo {
     let asset = map.get(&id);
     RuneInfo {
         id,
@@ -67,13 +77,32 @@ pub fn build_recommendations(
         .enumerate()
         .map(|(index, page)| RecommendationView {
             index,
-            keystone: info(page.keystone_id().unwrap_or_default(), perks),
-            primary_style: info(page.primary_style_id, styles),
-            sub_style: info(page.sub_style_id, styles),
-            perks: page.perk_ids.iter().map(|id| info(*id, perks)).collect(),
-            applicable: page.is_complete(),
+            ..build_recommendation_view(page, perks, styles)
         })
         .collect()
+}
+
+/// 페이지 하나에 이름·아이콘을 붙인다 (index 는 0, 목록에서 다시 매긴다)
+pub fn build_recommendation_view(
+    page: &RecommendedPage,
+    perks: &HashMap<i64, AssetInfo>,
+    styles: &HashMap<i64, AssetInfo>,
+) -> RecommendationView {
+    RecommendationView {
+        index: 0,
+        keystone: info(page.keystone_id().unwrap_or_default(), perks),
+        primary_style: info(page.primary_style_id, styles),
+        sub_style: info(page.sub_style_id, styles),
+        perks: page.perk_ids.iter().map(|id| info(*id, perks)).collect(),
+        applicable: page.is_complete(),
+    }
+}
+
+pub fn build_spells_view(spells: (i64, i64), names: &HashMap<i64, AssetInfo>) -> SpellsView {
+    SpellsView {
+        d: info(spells.0, names),
+        f: info(spells.1, names),
+    }
 }
 
 /// 챔피언이나 포지션이 바뀌어 추천을 다시 받아야 하는지
@@ -149,6 +178,7 @@ mod tests {
             champion_id: id,
             locked,
             position: position.map(Into::into),
+            spells: None,
         };
         assert!(!needs_refresh(
             &view,
@@ -160,5 +190,40 @@ mod tests {
             &ChampSelectView::default(),
             &pick(None, false, None)
         ));
+    }
+
+    #[test]
+    fn 페이지_하나와_스펠() {
+        let perks = HashMap::from([(8214, asset("콩콩이 소환", None))]);
+        let styles = HashMap::from([(8200, asset("마법", None))]);
+        let page = RecommendedPage {
+            primary_style_id: 8200,
+            sub_style_id: 8300,
+            perk_ids: vec![8214, 2, 3, 4, 5, 6, 7, 8, 9],
+        };
+        let view = build_recommendation_view(&page, &perks, &styles);
+        assert_eq!(view.keystone.name, "콩콩이 소환");
+        assert_eq!(view.primary_style.name, "마법");
+        assert!(view.applicable);
+
+        let spells = HashMap::from([
+            (4, asset("점멸", Some("https://x/f.png"))),
+            (14, asset("점화", None)),
+        ]);
+        let view = build_spells_view((14, 4), &spells);
+        assert_eq!(view.d.name, "점화");
+        assert_eq!(view.f.name, "점멸");
+        assert_eq!(view.f.icon_url.as_deref(), Some("https://x/f.png"));
+    }
+
+    #[test]
+    fn 칸_가득_안내가_있는_화면_상태도_message_를_가진다() {
+        let view = ChampSelectView {
+            error: Some(RuneError::PagesFull),
+            ..ChampSelectView::default()
+        };
+        let value = serde_json::to_value(view).unwrap();
+        assert_eq!(value["error"]["kind"], "pagesFull");
+        assert!(value["error"]["message"].as_str().unwrap().contains("가득"));
     }
 }

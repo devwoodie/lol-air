@@ -1,6 +1,7 @@
-import { ChampSelectViewSchema, type ChampSelectView } from "@lol-air/shared";
+import { ChampSelectViewSchema, RuneStyleSchema, type ChampSelectView } from "@lol-air/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { z } from "zod";
 import { onChampSelectChanged, runesApi } from "../../lib/tauri";
 import { useConnectionStore } from "../connection/store";
 
@@ -15,6 +16,20 @@ export function useChampSelect() {
     queryFn: async () => ChampSelectViewSchema.parse(await runesApi.champSelect()),
     enabled: connected,
     staleTime: Infinity,
+  });
+}
+
+const RUNE_STYLES_KEY = ["lcu", "runeStyles"] as const;
+const RuneStylesSchema = z.array(RuneStyleSchema);
+
+/** 룬 구조. 게임 데이터라 한 번 받으면 바뀌지 않는다 (받기 전이면 빈 목록이라 다시 받는다). */
+export function useRuneStyles() {
+  const connected = useConnectionStore((state) => state.status === "connected");
+  return useQuery({
+    queryKey: RUNE_STYLES_KEY,
+    queryFn: async () => RuneStylesSchema.parse(await runesApi.styles()),
+    enabled: connected,
+    staleTime: (query) => ((query.state.data?.length ?? 0) > 0 ? Infinity : 0),
   });
 }
 

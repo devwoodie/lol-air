@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChampSelectViewSchema, RunesAppliedEventSchema } from "./runes";
+import { ChampSelectViewSchema, RuneStyleSchema, RunesAppliedEventSchema } from "./runes";
 
 const rune = (id: number, name: string) => ({ id, name, iconUrl: null });
 
@@ -15,6 +15,7 @@ describe("챔피언 선택 스키마", () => {
         recommendations: [],
         appliedIndex: null,
         error: null,
+        spells: null,
       }).active,
     ).toBe(false);
   });
@@ -38,7 +39,9 @@ describe("챔피언 선택 스키마", () => {
       ],
       appliedIndex: 0,
       error: { kind: "pagesFull", message: "룬 페이지 칸이 가득 찼어요." },
+      spells: { d: rune(14, "점화"), f: rune(4, "점멸") },
     });
+    expect(view.spells?.f.name).toBe("점멸");
     expect(view.recommendations[0]?.keystone.name).toBe("감전");
     expect(view.error?.kind).toBe("pagesFull");
   });
@@ -47,5 +50,21 @@ describe("챔피언 선택 스키마", () => {
     expect(
       RunesAppliedEventSchema.parse({ pageName: "LOL.AIR 아리", ok: true, error: null }).ok,
     ).toBe(true);
+  });
+
+  it("룬 구조: 스타일별 핵심·일반·파편 줄", () => {
+    const style = RuneStyleSchema.parse({
+      id: 8400,
+      name: "결의",
+      iconUrl: null,
+      slots: [
+        { kind: "keystone", perks: [rune(8437, "착취의 손아귀")] },
+        { kind: "statMod", perks: [rune(5008, "적응형 능력치")] },
+      ],
+    });
+    expect(style.slots.map((slot) => slot.kind)).toEqual(["keystone", "statMod"]);
+    expect(RuneStyleSchema.safeParse({ ...style, slots: [{ kind: "x", perks: [] }] }).success).toBe(
+      false,
+    );
   });
 });

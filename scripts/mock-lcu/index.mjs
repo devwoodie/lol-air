@@ -3,8 +3,22 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lockNextChampion, myChampionId, startChampSelect } from "./champ-select.mjs";
-import { CHAMPIONS, PERKS, PERK_STYLES, recommendedPages } from "./data.mjs";
+import {
+  cycleSpells,
+  lockNextChampion,
+  myChampionId,
+  mySpells,
+  setMySelection,
+  startChampSelect,
+} from "./champ-select.mjs";
+import {
+  CHAMPIONS,
+  PERKS,
+  SUMMONER_SPELLS,
+  perkStylesBody,
+  recommendedPages,
+  spellName,
+} from "./data.mjs";
 import {
   ACCEPT_PATH,
   CHAMP_SELECT_SESSION_PATH,
@@ -12,6 +26,7 @@ import {
   CURRENT_PAGE_PATH,
   GAME_DATA_PATH,
   GAMEFLOW_PHASE_PATH,
+  MY_SELECTION_PATH,
   PERK_INVENTORY_PATH,
   PERK_PAGES_PATH,
   RANKED_PATH,
@@ -142,12 +157,18 @@ const routes = [
     ({ params: [championId, position] }) => ok(recommendedPages(Number(championId), position)),
   ],
   ["GET", exact(`${GAME_DATA_PATH}/perks.json`), () => ok(PERKS)],
-  [
-    "GET",
-    exact(`${GAME_DATA_PATH}/perkstyles.json`),
-    () => ok({ schemaVersion: 2, styles: PERK_STYLES }),
-  ],
+  ["GET", exact(`${GAME_DATA_PATH}/perkstyles.json`), () => ok(perkStylesBody())],
   ["GET", exact(`${GAME_DATA_PATH}/champion-summary.json`), () => ok(CHAMPIONS)],
+  ["GET", exact(`${GAME_DATA_PATH}/summoner-spells.json`), () => ok(SUMMONER_SPELLS)],
+  [
+    "PATCH",
+    exact(MY_SELECTION_PATH),
+    ({ body }) => {
+      if (!state.champSelect) return notFound("No active delegate");
+      changeSpells(setMySelection(state.champSelect, body), "앱이");
+      return { status: 204 };
+    },
+  ],
   ["GET", exact(PERK_PAGES_PATH), () => ok(pagesView(state.perks))],
   ["GET", exact(PERK_INVENTORY_PATH), () => ok(inventory(state.perks))],
   [
@@ -203,7 +224,7 @@ function printUsage() {
   print("키: [w] 승리 +18LP  [l] 패배 -16LP  [u] 솔랭 배치 전 토글  [i] 프로필 아이콘 바꾸기");
   print("    [r] 게임 잡힘(10초 안에 수락 안 하면 만료)  [x] 클라이언트에서 직접 거절");
   print("    [c] 챔피언 선택 시작(미드)  [p] 내 챔피언 고정(아리 ↔ 신드라)  [e] 챔피언 선택 끝");
-  print("    [f] 룬 페이지 칸 가득 토글");
+  print("    [s] 내 스펠 바꾸기(사람이 클라이언트에서 바꾼 것처럼)  [f] 룬 페이지 칸 가득 토글");
   print("    [d] 연결 끊기/다시 켜기  [q] 종료");
 }
 
@@ -247,6 +268,14 @@ function setChampSelect(next, eventType, label) {
   );
 }
 
+/** 스펠이 바뀌면 세션 Update 를 보내고 한 줄 찍는다 */
+function changeSpells(next, who) {
+  state = { ...state, champSelect: next };
+  server?.publish(CHAMP_SELECT_SESSION_PATH, next, "Update");
+  const [d, f] = mySpells(next);
+  print(`스펠 바뀜(${who}): D ${spellName(d)} / F ${spellName(f)}`);
+}
+
 function champSelectAction(key) {
   if (key === "c") {
     if (state.champSelect) return print("이미 챔피언 선택 중입니다. [e] 로 끝내세요.");
@@ -255,6 +284,7 @@ function champSelectAction(key) {
   if (!state.champSelect) return print("챔피언 선택 중이 아닙니다. [c] 로 시작하세요.");
   if (key === "p")
     return setChampSelect(lockNextChampion(state.champSelect), "Update", "챔피언 고정");
+  if (key === "s") return changeSpells(cycleSpells(state.champSelect), "사람이 클라이언트에서");
   return setChampSelect(null, "Delete", "챔피언 선택 끝");
 }
 
@@ -268,6 +298,7 @@ const ACTIONS = {
   c: () => champSelectAction("c"),
   p: () => champSelectAction("p"),
   e: () => champSelectAction("e"),
+  s: () => champSelectAction("s"),
   f: () => {
     state = { ...state, perks: toggleFull(state.perks) };
     print(`칸 가득 토글 → ${describePerks(state.perks)}`);

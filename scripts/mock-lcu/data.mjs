@@ -1,6 +1,5 @@
-// 가짜 롤 클라이언트용 작은 한국어 게임 데이터. 아이콘 경로는 CommunityDragon 에 실제로 있는 것.
-
-const P = "/lol-game-data/assets/v1/perk-images";
+// 가짜 롤 클라이언트용 한국어 게임 데이터. 아이콘 경로는 CommunityDragon 에 실제로 있는 것.
+import { readFileSync } from "node:fs";
 
 export const CHAMPIONS = [
   { id: -1, name: "없음", alias: "None" },
@@ -8,58 +7,25 @@ export const CHAMPIONS = [
   { id: 134, name: "신드라", alias: "Syndra" },
 ];
 
-export const PERK_STYLES = [
-  { id: 8100, name: "지배", iconPath: `${P}/Styles/7200_Domination.png` },
-  { id: 8200, name: "마법", iconPath: `${P}/Styles/7202_Sorcery.png` },
-  { id: 8300, name: "영감", iconPath: `${P}/Styles/7203_Whimsy.png` },
-];
+/**
+ * 룬·룬 스타일: CommunityDragon 한국어 데이터에서 뽑은 data/*.json (fetch-game-data.mjs 로 만든다).
+ * 스타일에는 slots(kKeyStone / kMixedRegularSplashable / kStatMod)가 있어 룬 구조를 그릴 수 있다.
+ */
+const readJson = (name) =>
+  JSON.parse(readFileSync(new URL(`./data/${name}`, import.meta.url), "utf8"));
+const PERK_STYLES_FILE = readJson("perkstyles.json");
+export const PERKS = readJson("perks.json");
 
-export const PERKS = [
-  { id: 8112, name: "감전", iconPath: `${P}/Styles/Domination/Electrocute/Electrocute.png` },
-  { id: 8126, name: "비열한 한 방", iconPath: `${P}/Styles/Domination/CheapShot/CheapShot.png` },
-  {
-    id: 8138,
-    name: "사냥의 증표",
-    iconPath: `${P}/Styles/Domination/EyeballCollection/EyeballCollection.png`,
-  },
-  {
-    id: 8135,
-    name: "보물 사냥꾼",
-    iconPath: `${P}/Styles/Domination/TreasureHunter/TreasureHunter.png`,
-  },
-  { id: 8214, name: "콩콩이 소환", iconPath: `${P}/Styles/Sorcery/SummonAery/SummonAery.png` },
-  {
-    id: 8226,
-    name: "마나순환 팔찌",
-    iconPath: `${P}/Styles/Sorcery/ManaflowBand/ManaflowBand.png`,
-  },
-  { id: 8210, name: "깨달음", iconPath: `${P}/Styles/Sorcery/Transcendence/Transcendence.png` },
-  { id: 8237, name: "주문 작열", iconPath: `${P}/Styles/Sorcery/Scorch/Scorch.png` },
-  { id: 8369, name: "선제공격", iconPath: `${P}/Styles/Inspiration/FirstStrike/FirstStrike.png` },
-  {
-    id: 8304,
-    name: "마법의 신발",
-    iconPath: `${P}/Styles/Inspiration/MagicalFootwear/MagicalFootwear.png`,
-  },
-  {
-    id: 8345,
-    name: "비스킷 배달",
-    iconPath: `${P}/Styles/Inspiration/BiscuitDelivery/BiscuitDelivery.png`,
-  },
-  {
-    id: 8347,
-    name: "우주적 통찰력",
-    iconPath: `${P}/Styles/Inspiration/CosmicInsight/CosmicInsight.png`,
-  },
-  { id: 5008, name: "적응형 능력치", iconPath: `${P}/StatMods/StatModsAdaptiveForceIcon.png` },
-  { id: 5001, name: "체력 증가", iconPath: `${P}/StatMods/StatModsHealthPlusIcon.png` },
-];
+/** GET /lol-game-data/assets/v1/perkstyles.json */
+export function perkStylesBody() {
+  return PERK_STYLES_FILE;
+}
 
 const SHARDS = [5008, 5008, 5001];
 
-/** 아리·신드라 미드용 추천 3개 (감전 / 콩콩이 / 선제공격) */
+/** 아리·신드라 미드용 추천 3개 (감전 / 콩콩이 / 선제공격). 줄마다 하나씩 고른 실제 조합 */
 const RECOMMENDED = [
-  { primary: 8100, sub: 8200, perks: [8112, 8126, 8138, 8135, 8226, 8210] },
+  { primary: 8100, sub: 8200, perks: [8112, 8126, 8137, 8135, 8226, 8210] },
   { primary: 8200, sub: 8300, perks: [8214, 8226, 8210, 8237, 8304, 8347] },
   { primary: 8300, sub: 8200, perks: [8369, 8304, 8345, 8347, 8226, 8210] },
 ];
@@ -80,4 +46,23 @@ export function recommendedPages(championId, position) {
     keystone: perkById.get(perks[0]),
     perks: [...perks, ...SHARDS].map((id) => perkById.get(id) ?? { id, name: String(id) }),
   }));
+}
+
+const SPELL_ICONS = "/lol-game-data/assets/DATA/Spells/Icons2D";
+
+/** summoner-spells.json (작은 한국어 데이터, 아이콘 경로는 실제 CommunityDragon 것) */
+export const SUMMONER_SPELLS = [
+  { id: 4, name: "점멸", iconPath: `${SPELL_ICONS}/Summoner_flash.png` },
+  { id: 14, name: "점화", iconPath: `${SPELL_ICONS}/SummonerIgnite.png` },
+  { id: 12, name: "순간이동", iconPath: `${SPELL_ICONS}/Summoner_Teleport_New.png` },
+  { id: 11, name: "강타", iconPath: `${SPELL_ICONS}/Summoner_smite.png` },
+  { id: 7, name: "회복", iconPath: `${SPELL_ICONS}/Summoner_heal.png` },
+  { id: 3, name: "탈진", iconPath: `${SPELL_ICONS}/Summoner_exhaust.png` },
+  { id: 1, name: "정화", iconPath: `${SPELL_ICONS}/Summoner_boost.png` },
+  { id: 21, name: "방어막", iconPath: `${SPELL_ICONS}/SummonerBarrier.png` },
+  { id: 6, name: "유체화", iconPath: `${SPELL_ICONS}/Summoner_haste.png` },
+];
+
+export function spellName(id) {
+  return SUMMONER_SPELLS.find((spell) => spell.id === id)?.name ?? String(id);
 }

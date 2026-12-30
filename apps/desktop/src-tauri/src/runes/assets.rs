@@ -5,11 +5,12 @@ use std::collections::HashMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-const ASSETS_PREFIX: &str = "/lol-game-data/assets/v1/";
+const ASSETS_PREFIX: &str = "/lol-game-data/assets/";
 const CDRAGON_GAME_DATA: &str =
-    "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/";
+    "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/";
 
-/// LCU iconPath → CommunityDragon 주소. 접두어 뒤를 소문자로. 모르는 모양이면 None.
+/// LCU iconPath → CommunityDragon 주소. `/lol-game-data/assets/` 뒤(v1/…, DATA/…)를 소문자로.
+/// 모르는 모양이면 None.
 pub fn icon_url(icon_path: &str) -> Option<String> {
     let rest = icon_path.strip_prefix(ASSETS_PREFIX)?;
     if rest.is_empty() {
@@ -79,6 +80,12 @@ mod tests {
             .as_deref(),
             Some(
                 "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/perk-images/styles/domination/electrocute/electrocute.png"
+            )
+        );
+        assert_eq!(
+            icon_url("/lol-game-data/assets/DATA/Spells/Icons2D/Summoner_flash.png").as_deref(),
+            Some(
+                "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/data/spells/icons2d/summoner_flash.png"
             )
         );
         assert_eq!(icon_url("/other/path.png"), None);

@@ -10,6 +10,8 @@ struct RawMember {
     champion_id: Option<i64>,
     champion_pick_intent: Option<i64>,
     assigned_position: Option<String>,
+    spell1_id: Option<i64>,
+    spell2_id: Option<i64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -28,6 +30,8 @@ pub struct MyPick {
     pub locked: bool,
     /// top·jungle·middle·bottom·utility (소문자). 일반 게임 등에서는 None
     pub position: Option<String>,
+    /// 지금 스펠 (D = spell1, F = spell2). 둘 다 있어야 Some
+    pub spells: Option<(i64, i64)>,
 }
 
 /// 세션에서 내 칸을 찾는다. 세션이 아니거나 내 칸이 없으면 None.
@@ -47,6 +51,7 @@ pub fn parse_my_pick(session: &Value) -> Option<MyPick> {
             .assigned_position
             .map(|position| position.to_lowercase())
             .filter(|position| !position.is_empty()),
+        spells: positive(me.spell1_id).zip(positive(me.spell2_id)),
     })
 }
 
@@ -70,14 +75,15 @@ mod tests {
     #[test]
     fn 확정한_챔피언과_포지션() {
         let value = session(
-            json!({ "cellId": 2, "championId": 103, "championPickIntent": 0, "assignedPosition": "MIDDLE" }),
+            json!({ "cellId": 2, "championId": 103, "championPickIntent": 0, "assignedPosition": "MIDDLE", "spell1Id": 14, "spell2Id": 4 }),
         );
         assert_eq!(
             parse_my_pick(&value),
             Some(MyPick {
                 champion_id: Some(103),
                 locked: true,
-                position: Some("middle".into())
+                position: Some("middle".into()),
+                spells: Some((14, 4)),
             })
         );
     }
@@ -92,7 +98,8 @@ mod tests {
             Some(MyPick {
                 champion_id: Some(134),
                 locked: false,
-                position: Some("middle".into())
+                position: Some("middle".into()),
+                spells: None,
             })
         );
     }
@@ -107,7 +114,8 @@ mod tests {
             Some(MyPick {
                 champion_id: None,
                 locked: false,
-                position: None
+                position: None,
+                spells: None,
             })
         );
     }

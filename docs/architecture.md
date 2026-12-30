@@ -43,22 +43,25 @@ React 화면 ──invoke/event──▶ Rust ──HTTPS(127.0.0.1, 자체 서�
 | 상태      | `waiting`(처음부터 없음) / `connected` / `disconnected`(연결됐다가 꺼짐)                                                                                 |
 | 웹소켓    | `wss://127.0.0.1:{port}` 에 `[5, "OnJsonApiEvent"]` 구독, 끊기면 다음 감시 때 다시 연결                                                                  |
 
+명령이 실패하면 Tauri `invoke` 는 Rust 오류를 항상 `{ kind, message }` 객체로 reject 한다(`src-tauri/src/error_body.rs`). kind 는 화면 분기용(예: `exists`, `pagesFull`), message 는 사람이 읽는 전체 문구다.
+
 Tauri 이벤트·명령
 
-| 이름                               | 종류   | 내용                                                                                                                                      |
-| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `lcu://status`                     | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                                                               |
-| `lcu://event`                      | 이벤트 | `{ uri, eventType, data }`. 소환사·랭크·게임 단계(gameflow-phase) URI. 수락 창은 아래 매칭 이벤트로                                       |
-| `lcu_status`                       | 명령   | 지금 상태                                                                                                                                 |
-| `get_current_summoner`             | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                                                              |
-| `get_ranked_stats`                 | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null)                                       |
-| `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)                                   |
-| `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                                                   |
-| `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? }, runeAutoApply?: { enabled? } }`, 모르는 필드는 거부) |
-| `champselect://changed`            | 이벤트 | 챔피언 선택 상태 `{ active, championId, championName, position, locked, recommendations[], appliedIndex, error }`                         |
-| `runes://applied`                  | 이벤트 | 룬 적용 결과 `{ pageName, ok, error }`                                                                                                    |
-| `get_champ_select`                 | 명령   | 지금 챔피언 선택 상태 (위와 같은 모양)                                                                                                    |
-| `apply_rune_page`                  | 명령   | 추천 `index` 를 "LOL.AIR 챔피언" 페이지에 쓴다                                                                                            |
+| 이름                               | 종류   | 내용                                                                                                                                                                   |
+| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lcu://status`                     | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                                                                                            |
+| `lcu://event`                      | 이벤트 | `{ uri, eventType, data }`. 소환사·랭크·게임 단계(gameflow-phase) URI. 수락 창은 아래 매칭 이벤트로                                                                    |
+| `lcu_status`                       | 명령   | 지금 상태                                                                                                                                                              |
+| `get_current_summoner`             | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                                                                                           |
+| `get_ranked_stats`                 | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(언랭크는 tier null)                                                                     |
+| `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)                                                                |
+| `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                                                                                |
+| `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? }, runeAutoApply?: { enabled? }, flashKey?: "keep"\|"D"\|"F" }`, 모르는 필드는 거부) |
+| `champselect://changed`            | 이벤트 | 챔피언 선택 상태 `{ active, championId, championName, position, locked, recommendations[], appliedIndex, error }`                                                      |
+| `runes://applied`                  | 이벤트 | 룬 적용 결과 `{ pageName, ok, error }`                                                                                                                                 |
+| `get_champ_select`                 | 명령   | 지금 챔피언 선택 상태 (위와 같은 모양)                                                                                                                                 |
+| `apply_rune_page`                  | 명령   | 추천 `index` 를 "LOL.AIR 챔피언" 페이지에 쓴다                                                                                                                         |
+| `get_rune_styles`                  | 명령   | 룬 구조: 스타일별 `{ id, name, iconUrl, slots: [{ kind: keystone\|regular\|statMod, perks }] }` (perkstyles.json 의 slots)                                             |
 
 쓰는 LCU 엔드포인트 (공식 문서가 없어 **실제 클라이언트로 확인 필요**)
 
@@ -106,9 +109,22 @@ Tauri 이벤트·명령
 
 **실제 클라이언트로 확인 필요**: 위 엔드포인트·필드 전부, 추천 응답 모양(두 모양 중 무엇인지·파편 포함 여부), 포지션 값(`none`), 페이지 이름 길이 제한, 기본 페이지가 칸을 차지하지 않는지, PUT 으로 고칠 수 있는지.
 
+#### 룬 구조 보기
+
+룬 화면에서 적용된 카드(없으면 맨 앞 카드)의 페이지를 게임처럼 3열로 보여 준다: 주 룬(핵심 줄 + 일반 3줄), 보조 룬(보조 스타일 일반 3줄 중 2개), 파편(3줄). 구조는 `perkstyles.json` 의 `styles[].slots`(type `kKeyStone` / `kMixedRegularSplashable` / `kStatMod`)로 만들고, 파편은 같은 id 가 여러 줄에 있어서 페이지 마지막 3개를 파편 1·2·3줄 순서로 맞춘다. CommunityDragon ko_kr 데이터로 구조를 확인했다(각 스타일 = 핵심 1줄 + 일반 3줄 + 파편 3줄).
+
+#### 점멸 위치 (`src-tauri/src/spells`)
+
+- 설정 `flashKey`: `keep`(그대로, 기본 — 아무것도 안 함) / `D` / `F`. D = spell1, F = spell2.
+- 챔피언을 확정했을 때 한 번(챔피언마다), 점멸(id 4)이 반대 칸에 있으면 `PATCH /lol-champ-select/v1/session/my-selection` 으로 두 칸을 바꾼다. 점멸이 없거나 이미 맞으면 보내지 않는다.
+- 소환사 주문 아이콘: iconPath `/lol-game-data/assets/DATA/Spells/Icons2D/...` 도 `/lol-game-data/assets/` 뒤를 소문자로 CommunityDragon `.../global/default/data/...` 에 이어 붙인다(실제 주소 200 확인).
+- 룬·스펠 프리셋(저장·자동 기억)은 두지 않는다(제품 결정). 룬 자동 적용은 챔피언 확정 때 추천 1번만.
+
+**실제 클라이언트로 확인 필요**: my-selection PATCH 본문·응답, 세션의 spell1Id·spell2Id, 점멸 id 4.
+
 #### 이미지
 
-CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 `rcp-be-lol-game-data/.../v1/profile-icons/{id}.jpg`, 티어 엠블럼 `rcp-fe-lol-static-assets/.../ranked-emblem/emblem-{tier}.png`, 룬 아이콘 `rcp-be-lol-game-data/.../v1/perk-images/...` (세 경로 모두 실제 주소 200 확인). 못 받으면 회색 자리.
+CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 `rcp-be-lol-game-data/.../v1/profile-icons/{id}.jpg`, 티어 엠블럼 `rcp-fe-lol-shared-components/global/default/{tier}.png`(여백 없는 500x500, 소문자 iron~challenger, 언랭크는 `unranked.png`), 룬 아이콘 `rcp-be-lol-game-data/.../v1/perk-images/...` (모두 실제 주소 200 확인). 예전 `ranked-emblem/emblem-{tier}.png` 는 1280x720 캔버스에 문양이 작게 들어 있어 쓰지 않는다. 못 받으면 회색 자리.
 지금은 `tauri.conf.json` 의 CSP 가 null 이라 그대로 로드된다. 나중에 CSP 를 켤 때 `img-src` 에 `https://raw.communitydragon.org` 를 허용해야 한다.
 
 ### 2. 앱 ↔ Vercel ↔ Riot API (소환사 검색)

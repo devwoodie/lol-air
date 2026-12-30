@@ -1,6 +1,5 @@
-//! 챔피언 선택 상태와 처리: 세션 이벤트 → 추천 룬 받기 → (자동) 적용 → 화면에 알림.
+//! 챔피언 선택 상태와 처리: 세션 이벤트 → 추천 룬 → (자동) 적용 → 점멸 위치 → 화면에 알림.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -11,38 +10,37 @@ use tokio::sync::RwLock;
 use crate::lcu::client::LcuClient;
 use crate::lcu::events::LcuEvent;
 use crate::lcu::watcher::LcuState;
+use crate::settings::model::FlashKey;
 use crate::settings::store::SettingsState;
+use crate::spells::{plan_flash, set_my_spells};
 
 use super::apply::{RuneError, apply_page};
-use super::assets::{AssetInfo, parse_asset_map, parse_champion_names};
 use super::auto_apply::should_auto_apply;
 use super::champ_select::{MyPick, parse_my_pick};
+use super::game_data::GameData;
 use super::pages::page_name;
 use super::recommended::{RecommendedPage, parse_recommended};
-use super::view::{ChampSelectView, build_recommendations, needs_refresh};
+use super::styles::RuneStyleView;
+use super::view::{ChampSelectView, build_recommendations, build_spells_view, needs_refresh};
 
 pub const CHAMP_SELECT_CHANGED_EVENT: &str = "champselect://changed";
 pub const RUNES_APPLIED_EVENT: &str = "runes://applied";
 
-const PERKS_PATH: &str = "/lol-game-data/assets/v1/perks.json";
-const PERK_STYLES_PATH: &str = "/lol-game-data/assets/v1/perkstyles.json";
-const CHAMPIONS_PATH: &str = "/lol-game-data/assets/v1/champion-summary.json";
 /// 소환사의 협곡
 const SUMMONERS_RIFT_MAP_ID: i64 = 11;
 
-/// 룬·챔피언 이름 (한 번 받아 둔다)
-struct GameData {
-    perks: HashMap<i64, AssetInfo>,
-    styles: HashMap<i64, AssetInfo>,
-    champions: HashMap<i64, String>,
-}
+/// 챔피언을 확정하면 자동으로 쓰는 추천 (1번)
+const AUTO_APPLY_INDEX: usize = 0;
 
 #[derive(Default)]
 struct Inner {
     view: ChampSelectView,
     pages: Vec<RecommendedPage>,
-    /// 이번 챔피언 선택에서 자동 적용한 챔피언
-    auto_applied_for: Option<i64>,
+    /// 마지막으로 받은 내 칸 (챔피언·포지션·스펠)
+    pick: Option<MyPick>,
+    /// 이번 챔피언 선택에서 룬·점멸 위치를 자동으로 맞춘 챔피언
+    runes_applied_for: Option<i64>,
+    flash_applied_for: Option<i64>,
     game_data: Option<Arc<GameData>>,
 }
 
@@ -76,14 +74,16 @@ impl RunesState {
         let _ = app.emit(CHAMP_SELECT_CHANGED_EVENT, self.view().await);
     }
 
-    /// 챔피언 선택이 끝남
+    /// 챔피언 선택이 끝남 (받아 둔 게임 데이터는 남긴다)
     pub async fn reset(&self, app: &AppHandle) {
         let was_active = {
             let mut inner = self.inner.write().await;
             let was_active = inner.view.active;
-            inner.view = ChampSelectView::default();
-            inner.pages.clear();
-            inner.auto_applied_for = None;
+            let game_data = inner.game_data.take();
+            *inner = Inner {
+                game_data,
+                ..Inner::default()
+            };
             was_active
         };
         if was_active {
@@ -91,27 +91,42 @@ impl RunesState {
         }
     }
 
-    async fn game_data(&self, client: &LcuClient) -> Option<Arc<GameData>> {
+    /// 게임 데이터 (한 번 받아 둔다). client 가 없으면 받아 둔 것만.
+    async fn game_data(&self, client: Option<&LcuClient>) -> Option<Arc<GameData>> {
         if let Some(data) = self.inner.read().await.game_data.clone() {
             return Some(data);
         }
-        let perks = client.get_json(PERKS_PATH).await.ok()?;
-        let styles = client.get_json(PERK_STYLES_PATH).await.ok()?;
-        let champions = client.get_json(CHAMPIONS_PATH).await.ok()?;
-        let data = Arc::new(GameData {
-            perks: parse_asset_map(&perks),
-            styles: parse_asset_map(&styles),
-            champions: parse_champion_names(&champions),
-        });
+        let data = Arc::new(GameData::load(client?).await?);
         self.inner.write().await.game_data = Some(data.clone());
         Some(data)
     }
 
+    /// 룬 구조 (게임 데이터를 아직 못 받았으면 빈 목록)
+    pub async fn style_tree(&self, client: Option<&LcuClient>) -> Vec<RuneStyleView> {
+        self.game_data(client)
+            .await
+            .map(|data| data.style_tree.clone())
+            .unwrap_or_default()
+    }
+
     /// 세션이 바뀜: 챔피언·포지션이 바뀌었을 때만 추천을 다시 받는다.
     async fn update_pick(&self, app: &AppHandle, client: &LcuClient, pick: MyPick) {
-        let refresh = needs_refresh(&self.inner.read().await.view, &pick);
+        let data = self.game_data(Some(client)).await.unwrap_or_default();
+        let (refresh, unchanged) = {
+            let inner = self.inner.read().await;
+            (
+                needs_refresh(&inner.view, &pick),
+                inner.pick.as_ref() == Some(&pick),
+            )
+        };
+        if unchanged {
+            return;
+        }
+        let spells = pick
+            .spells
+            .map(|pair| build_spells_view(pair, &data.spells));
+
         if refresh {
-            let data = self.game_data(client).await;
             let pages = match pick.champion_id {
                 Some(id) => client
                     .get_json(&recommended_path(id, pick.position.as_deref()))
@@ -120,56 +135,76 @@ impl RunesState {
                     .unwrap_or_default(),
                 None => Vec::new(),
             };
-            let empty = HashMap::new();
-            let (perks, styles) = data
-                .as_deref()
-                .map_or((&empty, &empty), |d| (&d.perks, &d.styles));
-            let recommendations = build_recommendations(&pages, perks, styles);
-            let champion_name = pick.champion_id.map(|id| {
-                data.as_deref()
-                    .and_then(|d| d.champions.get(&id).cloned())
-                    .unwrap_or_else(|| id.to_string())
-            });
+            let recommendations = build_recommendations(&pages, &data.perks, &data.styles);
             let mut inner = self.inner.write().await;
             inner.view = ChampSelectView {
                 active: true,
                 champion_id: pick.champion_id,
-                champion_name,
+                champion_name: pick.champion_id.map(|id| data.champion_name(id)),
                 position: pick.position.clone(),
                 locked: pick.locked,
                 recommendations,
-                applied_index: None,
-                error: None,
+                spells,
+                ..ChampSelectView::default()
             };
             inner.pages = pages;
+            inner.pick = Some(pick.clone());
         } else {
             let mut inner = self.inner.write().await;
-            if inner.view.locked == pick.locked {
-                return;
-            }
             inner.view.locked = pick.locked;
+            inner.view.spells = spells;
+            inner.pick = Some(pick.clone());
         }
         self.emit_view(app).await;
-        self.auto_apply(app, client, &pick).await;
+        self.auto_apply_runes(app, client, &pick).await;
+        self.auto_place_flash(app, client, &pick).await;
     }
 
-    async fn auto_apply(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
+    /// 룬 자동 적용: 챔피언 확정 때 추천 1번, 챔피언마다 한 번
+    async fn auto_apply_runes(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
         let enabled = app
             .state::<SettingsState>()
             .get()
             .await
             .rune_auto_apply
             .enabled;
-        let applied_for = self.inner.read().await.auto_applied_for;
+        let (applied_for, has_recommendation) = {
+            let inner = self.inner.read().await;
+            (inner.runes_applied_for, !inner.pages.is_empty())
+        };
         if !should_auto_apply(enabled, pick.champion_id, pick.locked, applied_for) {
             return;
         }
         // 실패해도 같은 챔피언에 다시 자동 적용하지 않는다(사용자가 직접 고를 수 있다)
-        self.inner.write().await.auto_applied_for = pick.champion_id;
-        let _ = self.apply(app, client, 0).await;
+        self.inner.write().await.runes_applied_for = pick.champion_id;
+        if has_recommendation {
+            let _ = self.apply(app, client, AUTO_APPLY_INDEX).await;
+        }
     }
 
-    /// 추천 index 를 우리 페이지에 쓴다.
+    /// 점멸 위치: 챔피언 확정 때 점멸이 반대 칸이면 바꾼다. 챔피언마다 한 번, "그대로"면 하지 않는다.
+    async fn auto_place_flash(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
+        let flash_key = app.state::<SettingsState>().get().await.flash_key;
+        let applied_for = self.inner.read().await.flash_applied_for;
+        if !should_auto_apply(
+            flash_key != FlashKey::Keep,
+            pick.champion_id,
+            pick.locked,
+            applied_for,
+        ) {
+            return;
+        }
+        self.inner.write().await.flash_applied_for = pick.champion_id;
+        if let Some(planned) = pick
+            .spells
+            .and_then(|current| plan_flash(current, flash_key))
+        {
+            // 바뀐 스펠은 세션 Update 이벤트로 다시 들어와 화면에 반영된다
+            let _ = set_my_spells(client, planned).await;
+        }
+    }
+
+    /// 추천 index 를 우리 페이지("LOL.AIR 챔피언")에 쓴다.
     pub async fn apply(
         &self,
         app: &AppHandle,

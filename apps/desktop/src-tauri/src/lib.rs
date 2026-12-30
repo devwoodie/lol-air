@@ -1,9 +1,12 @@
+mod clock;
 mod commands;
+mod error_body;
 mod lcu;
 mod live;
 mod matchmaking;
 mod runes;
 mod settings;
+mod spells;
 
 use lcu::watcher::{LcuState, watch};
 use runes::state::RunesState;
@@ -30,6 +33,7 @@ pub fn run() {
             commands::update_settings,
             commands::get_champ_select,
             commands::apply_rune_page,
+            commands::get_rune_styles,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

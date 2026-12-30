@@ -1,9 +1,12 @@
 //! 앱 설정 모델과 부분 갱신. 저장은 store.rs.
 
+use crate::error_body::{ErrorKind, serialize_as_error_body};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+pub use crate::spells::FlashKey;
 
 /// 자동 수락까지 기다리는 시간. 제품 결정으로 고정(사용자가 고르지 않음).
 pub const AUTO_ACCEPT_DELAY: Duration = Duration::from_secs(3);
@@ -41,6 +44,9 @@ pub struct Settings {
     /// 예전 파일에 없으면 기본값(켜짐)
     #[serde(default)]
     pub rune_auto_apply: RuneAutoApply,
+    /// 점멸 위치. 그대로(keep)면 끈 것과 같다. 예전 파일에 없으면 그대로(keep)
+    #[serde(default)]
+    pub flash_key: FlashKey,
 }
 
 impl Default for Settings {
@@ -50,6 +56,7 @@ impl Default for Settings {
             auto_accept: AutoAccept { enabled: false },
             match_found_notify: MatchFoundNotify { enabled: true },
             rune_auto_apply: RuneAutoApply::default(),
+            flash_key: FlashKey::Keep,
         }
     }
 }
@@ -80,14 +87,24 @@ pub struct SettingsPatch {
     pub auto_accept: Option<AutoAcceptPatch>,
     pub match_found_notify: Option<MatchFoundNotifyPatch>,
     pub rune_auto_apply: Option<RuneAutoApplyPatch>,
+    pub flash_key: Option<FlashKey>,
 }
 
-#[derive(Debug, Error, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
+#[derive(Debug, Error, PartialEq, Eq)]
 pub enum SettingsError {
     #[error("설정을 저장하지 못했습니다: {0}")]
     Save(String),
 }
+
+impl ErrorKind for SettingsError {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Save(_) => "save",
+        }
+    }
+}
+
+serialize_as_error_body!(SettingsError);
 
 pub fn apply_patch(current: Settings, patch: SettingsPatch) -> Settings {
     Settings {
@@ -109,6 +126,7 @@ pub fn apply_patch(current: Settings, patch: SettingsPatch) -> Settings {
                 .and_then(|change| change.enabled)
                 .unwrap_or(current.rune_auto_apply.enabled),
         },
+        flash_key: patch.flash_key.unwrap_or(current.flash_key),
     }
 }
 
@@ -206,8 +224,54 @@ mod tests {
             json!({
                 "autoAccept": { "enabled": false },
                 "matchFoundNotify": { "enabled": true },
-                "runeAutoApply": { "enabled": true }
+                "runeAutoApply": { "enabled": true },
+                "flashKey": "keep"
             })
+        );
+    }
+
+    #[test]
+    fn 점멸은_기본_그대로() {
+        assert_eq!(Settings::default().flash_key, FlashKey::Keep);
+    }
+
+    #[test]
+    fn 예전_파일의_spell_auto_apply_는_무시하고_읽는다() {
+        let stored = json!({
+            "autoAccept": { "enabled": true },
+            "matchFoundNotify": { "enabled": true },
+            "runeAutoApply": { "enabled": false },
+            "spellAutoApply": { "enabled": false },
+            "flashKey": "D"
+        });
+        let settings = from_stored(Some(stored));
+        assert!(settings.auto_accept.enabled);
+        assert!(!settings.rune_auto_apply.enabled);
+        assert_eq!(settings.flash_key, FlashKey::D);
+        // 점멸 설정이 없는 더 예전 파일
+        let older =
+            json!({ "autoAccept": { "enabled": false }, "matchFoundNotify": { "enabled": true } });
+        assert_eq!(from_stored(Some(older)).flash_key, FlashKey::Keep);
+    }
+
+    #[test]
+    fn 점멸_위치는_keep_d_f() {
+        for (raw, key) in [
+            ("keep", FlashKey::Keep),
+            ("D", FlashKey::D),
+            ("F", FlashKey::F),
+        ] {
+            let next = apply_patch(Settings::default(), patch(json!({ "flashKey": raw })));
+            assert_eq!(next.flash_key, key);
+            assert_eq!(serde_json::to_value(key).unwrap(), json!(raw));
+        }
+        assert!(serde_json::from_value::<SettingsPatch>(json!({ "flashKey": "G" })).is_err());
+        // 없앤 설정은 화면이 보내지 않는다
+        assert!(
+            serde_json::from_value::<SettingsPatch>(
+                json!({ "spellAutoApply": { "enabled": false } })
+            )
+            .is_err()
         );
     }
 
@@ -236,5 +300,13 @@ mod tests {
         );
         assert!(!next.rune_auto_apply.enabled);
         assert!(next.match_found_notify.enabled);
+    }
+
+    #[test]
+    fn 설정_오류도_kind_와_전체_문구() {
+        assert_eq!(
+            serde_json::to_value(SettingsError::Save("x".into())).unwrap(),
+            json!({ "kind": "save", "message": "설정을 저장하지 못했습니다: x" })
+        );
     }
 }

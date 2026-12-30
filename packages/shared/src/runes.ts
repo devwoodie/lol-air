@@ -31,6 +31,13 @@ export const RuneErrorSchema = z.object({
 });
 export type RuneError = z.infer<typeof RuneErrorSchema>;
 
+/** 스펠 두 칸 (D = spell1, F = spell2) */
+export const SpellsViewSchema = z.object({
+  d: RuneInfoSchema,
+  f: RuneInfoSchema,
+});
+export type SpellsView = z.infer<typeof SpellsViewSchema>;
+
 export const ChampSelectViewSchema = z.object({
   active: z.boolean(),
   championId: z.number().int().nullable(),
@@ -41,6 +48,8 @@ export const ChampSelectViewSchema = z.object({
   recommendations: z.array(RecommendationSchema),
   appliedIndex: z.number().int().nullable(),
   error: RuneErrorSchema.nullable(),
+  /** 지금 내 스펠 */
+  spells: SpellsViewSchema.nullable(),
 });
 export type ChampSelectView = z.infer<typeof ChampSelectViewSchema>;
 
@@ -51,3 +60,22 @@ export const RunesAppliedEventSchema = z.object({
   error: RuneErrorSchema.nullable(),
 });
 export type RunesAppliedEvent = z.infer<typeof RunesAppliedEventSchema>;
+
+/** 룬 구조 한 줄의 종류: 핵심 / 일반 / 파편 */
+export const SlotKindSchema = z.enum(["keystone", "regular", "statMod"]);
+export type SlotKind = z.infer<typeof SlotKindSchema>;
+
+export const RuneSlotSchema = z.object({
+  kind: SlotKindSchema,
+  perks: z.array(RuneInfoSchema),
+});
+export type RuneSlot = z.infer<typeof RuneSlotSchema>;
+
+/** get_rune_styles: 스타일(지배·결의…)별 줄. 게임처럼 3열로 보여 줄 때 쓴다. */
+export const RuneStyleSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  iconUrl: z.string().nullable(),
+  slots: z.array(RuneSlotSchema),
+});
+export type RuneStyle = z.infer<typeof RuneStyleSchema>;

@@ -7,8 +7,9 @@ export function initialPerks() {
     pages: [
       basePage(901, "정밀 (기본)"),
       basePage(902, "지배 (기본)"),
-      userPage(1, "내 미드 룬", 8100, 8200),
-      userPage(2, "정글용", 8000, 8100),
+      // 사용자 페이지(실제 룬 9개). LOL.AIR 는 이 페이지들을 고치거나 지우지 않아야 한다
+      userPage(1, "내 미드 룬", 8200, 8300, [8214, 8226, 8210, 8237, 8304, 8347, 5008, 5008, 5001]),
+      userPage(2, "정글용", 8100, 8200, [8112, 8126, 8137, 8135, 8226, 8210, 5008, 5008, 5001]),
     ],
     currentPageId: 1,
     ownedPageCount: BASE_OWNED,
@@ -29,7 +30,7 @@ function basePage(id, name) {
   };
 }
 
-function userPage(id, name, primaryStyleId, subStyleId) {
+function userPage(id, name, primaryStyleId, subStyleId, selectedPerkIds) {
   return {
     id,
     name,
@@ -37,7 +38,7 @@ function userPage(id, name, primaryStyleId, subStyleId) {
     isDeletable: true,
     primaryStyleId,
     subStyleId,
-    selectedPerkIds: [],
+    selectedPerkIds,
   };
 }
 

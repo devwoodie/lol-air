@@ -5,3 +5,4 @@ dist
 target
 apps/desktop/src-tauri/gen
 *.generated.ts
+scripts/mock-lcu/data/

@@ -12,24 +12,33 @@ describe("설정 스키마", () => {
       autoAccept: { enabled: false },
       matchFoundNotify: { enabled: true },
       runeAutoApply: { enabled: true },
+      flashKey: "keep",
     });
+  });
+
+  it("점멸 위치는 keep·D·F 만", () => {
+    expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, flashKey: "D" }).success).toBe(true);
+    expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, flashKey: "G" }).success).toBe(false);
   });
 
   it("자동 수락은 3초 고정", () => {
     expect(AUTO_ACCEPT_DELAY_SEC).toBe(3);
   });
 
-  it("예전 delaySec 가 와도 버리고 읽는다", () => {
+  it("예전 delaySec·spellAutoApply 가 와도 버리고 읽는다", () => {
     expect(
       SettingsSchema.parse({
         autoAccept: { enabled: true, delaySec: 2 },
         matchFoundNotify: { enabled: false },
         runeAutoApply: { enabled: false },
+        spellAutoApply: { enabled: true },
+        flashKey: "F",
       }),
     ).toEqual({
       autoAccept: { enabled: true },
       matchFoundNotify: { enabled: false },
       runeAutoApply: { enabled: false },
+      flashKey: "F",
     });
   });
 

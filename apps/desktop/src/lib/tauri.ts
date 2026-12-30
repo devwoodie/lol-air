@@ -27,6 +27,8 @@ export const runesApi = {
   champSelect: () => invoke<unknown>("get_champ_select"),
   /** 추천 index 를 "LOL.AIR 챔피언" 페이지에 쓴다 */
   apply: (index: number) => invoke<unknown>("apply_rune_page", { index }),
+  /** 룬 구조(스타일별 핵심·일반·파편 줄) */
+  styles: () => invoke<unknown>("get_rune_styles"),
 };
 
 export const settingsApi = {

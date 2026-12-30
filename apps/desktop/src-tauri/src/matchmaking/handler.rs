@@ -1,11 +1,10 @@
 //! 웹소켓 ready-check 이벤트 처리: 게임 잡힘 알림, 자동 수락 예약, 화면 이벤트.
 //! 창이 숨겨져 있어도 동작하도록 백엔드에서 처리한다.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 
+use crate::clock::now_millis;
 use crate::lcu::events::LcuEvent;
 use crate::lcu::watcher::LcuState;
 use crate::settings::model::{AUTO_ACCEPT_DELAY, AutoAccept};
@@ -91,10 +90,4 @@ async fn schedule_accept(app: &AppHandle) -> Option<u64> {
         accept_if_still_pending(&client).await
     }));
     Some(now_millis() + AUTO_ACCEPT_DELAY.as_millis() as u64)
-}
-
-fn now_millis() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
