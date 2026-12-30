@@ -48,6 +48,17 @@ export const matchesApi = {
   detail: (gameId: number) => invoke<unknown>("get_match_detail", { gameId }),
 };
 
+/** 소환사 검색: Rust 가 우리 검색 서버에 요청한다(웹뷰 CORS 를 피하고, 경기는 SQLite 캐시) */
+export const searchApi = {
+  summoner: (apiBase: string, riotId: string, platform: string) =>
+    invoke<unknown>("search_summoner", { apiBase, riotId, platform }),
+  /** start 부터 10판 (전적 줄 모양) */
+  matches: (apiBase: string, puuid: string, start: number) =>
+    invoke<unknown>("search_matches", { apiBase, puuid, start }),
+  detail: (apiBase: string, matchId: string, puuid: string) =>
+    invoke<unknown>("search_match_detail", { apiBase, matchId, puuid }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),

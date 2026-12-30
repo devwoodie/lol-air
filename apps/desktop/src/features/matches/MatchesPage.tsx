@@ -2,6 +2,7 @@ import { History, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { useNavigationStore } from "../navigation/store";
 import { EmptyState } from "../../components/EmptyState";
+import { MatchDetailView } from "./MatchDetailView";
 import { MatchRow } from "./MatchRow";
 import { useRecentMatches } from "./queries";
 import { SummaryBar } from "./SummaryBar";
@@ -63,7 +64,9 @@ export function MatchesPage() {
                 onToggle={() =>
                   setExpanded((current) => (current === match.gameId ? null : match.gameId))
                 }
-              />
+              >
+                <MatchDetailView gameId={match.gameId} />
+              </MatchRow>
             ))}
           </ul>
         </>

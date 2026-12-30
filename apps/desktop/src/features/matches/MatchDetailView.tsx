@@ -1,4 +1,4 @@
-import type { MatchResult, PlayerRow, TeamView } from "@lol-air/shared";
+import type { MatchDetail, MatchResult, PlayerRow, TeamView } from "@lol-air/shared";
 import { RemoteImage } from "../../components/RemoteImage";
 import { championIconUrl } from "../../lib/cdragon";
 import { ItemSlots } from "./ItemSlots";
@@ -133,9 +133,14 @@ function TeamTable({
   );
 }
 
-/** 경기 상세: 두 팀 표 (우리 팀 먼저). 이름 클릭은 아직 없음(검색은 5단계) */
-export function MatchDetailView({ gameId }: { gameId: number }) {
-  const { data: detail, isError, isPending } = useMatchDetail(gameId);
+interface MatchDetailContentProps {
+  detail: MatchDetail | undefined;
+  isError: boolean;
+  isPending: boolean;
+}
+
+/** 상세 표 두 개와 불러오는 중·오류 (내 전적·검색이 함께 쓴다) */
+export function MatchDetailContent({ detail, isError, isPending }: MatchDetailContentProps) {
   return (
     <section
       aria-label="경기 상세"
@@ -155,4 +160,10 @@ export function MatchDetailView({ gameId }: { gameId: number }) {
       ))}
     </section>
   );
+}
+
+/** 내 전적(LCU) 경기 상세 */
+export function MatchDetailView({ gameId }: { gameId: number }) {
+  const { data, isError, isPending } = useMatchDetail(gameId);
+  return <MatchDetailContent detail={data} isError={isError} isPending={isPending} />;
 }

@@ -22,6 +22,9 @@ import {
 } from "./lib/tauri";
 
 vi.mock("./lib/chime", () => ({ playChime: vi.fn(), primeAudio: vi.fn() }));
+vi.mock("./lib/search-config", () => ({
+  searchConfig: () => ({ enabled: true, apiBase: "http://localhost:3000" }),
+}));
 
 vi.mock("./lib/tauri", () => ({
   lcu: {
@@ -40,6 +43,7 @@ vi.mock("./lib/tauri", () => ({
   onChampSelectChanged: vi.fn(),
   championApi: { details: vi.fn(), itemBuild: vi.fn() },
   matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
+  searchApi: { summoner: vi.fn(), matches: vi.fn(), detail: vi.fn() },
   onMatchesChanged: vi.fn(() => () => {}),
   onRunesApplied: vi.fn(() => () => {}),
 }));
@@ -601,10 +605,10 @@ describe("빈 화면들", () => {
     expect(await screen.findByText("최근 경기가 없어요")).toBeInTheDocument();
   });
 
-  it("검색은 정식 키 승인 뒤에 열린다고 알린다", () => {
+  it("검색은 롤 연결 없이도 열린다 (검색창)", () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
-    expect(screen.getByRole("main")).toHaveTextContent("Riot 정식 API 키 승인 후 열려요");
+    expect(screen.getByRole("searchbox", { name: "소환사 검색" })).toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 //! 화면(React)에서 invoke 로 부르는 Tauri 명령.
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::champion::details::ChampionDetails;
 use crate::champion::items::ItemBuild;
@@ -18,6 +18,9 @@ use crate::runes::apply::RuneError;
 use crate::runes::state::RunesState;
 use crate::runes::styles::RuneStyleView;
 use crate::runes::view::ChampSelectView;
+use crate::search::api::{SearchApi, SearchError};
+use crate::search::names::CDRAGON_KO_KR;
+use crate::search::state::{SearchState, match_detail, match_page};
 use crate::settings::model::{Settings, SettingsError, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 
@@ -173,4 +176,56 @@ pub async fn get_match_detail(
         matches.detail(client, game_id, puuid, lookups).await
     })
     .await
+}
+
+/// 검색 경기 캐시 파일 (앱 데이터 폴더)
+fn search_cache_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("search-cache.sqlite"))
+}
+
+/// 소환사 검색 (`이름#태그`). apiBase 는 화면의 VITE_SEARCH_API_BASE, 허용한 주소만
+#[tauri::command]
+pub async fn search_summoner(
+    api_base: String,
+    riot_id: String,
+    platform: String,
+) -> Result<serde_json::Value, SearchError> {
+    SearchApi::new(&api_base)?
+        .summoner(&riot_id, &platform)
+        .await
+}
+
+/// 검색한 소환사의 경기 10판 (start 부터). 경기 상세는 SQLite 에 저장해 다시 받지 않는다
+#[tauri::command]
+pub async fn search_matches(
+    app: AppHandle,
+    search: State<'_, SearchState>,
+    api_base: String,
+    puuid: String,
+    start: u32,
+) -> Result<Vec<MatchSummary>, SearchError> {
+    let api = SearchApi::new(&api_base)?;
+    let cache = search.cache(search_cache_path(&app)).await;
+    let names = search.names(CDRAGON_KO_KR).await;
+    let lookups = names.as_ref().map(|n| n.lookups()).unwrap_or_default();
+    match_page(&api, &cache, &puuid, start, &lookups).await
+}
+
+/// 검색 경기 상세 (그 소환사 팀 먼저)
+#[tauri::command]
+pub async fn search_match_detail(
+    app: AppHandle,
+    search: State<'_, SearchState>,
+    api_base: String,
+    match_id: String,
+    puuid: String,
+) -> Result<MatchDetail, SearchError> {
+    let api = SearchApi::new(&api_base)?;
+    let cache = search.cache(search_cache_path(&app)).await;
+    let names = search.names(CDRAGON_KO_KR).await;
+    let lookups = names.as_ref().map(|n| n.lookups()).unwrap_or_default();
+    match_detail(&api, &cache, &match_id, &puuid, &lookups).await
 }

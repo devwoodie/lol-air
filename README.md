@@ -14,7 +14,7 @@
 - 매칭 자동 수락(기본 꺼 둠), 게임 잡힘 알림
 - 챔피언 선택 시 룬 자동 적용, Riot 추천 룬 3개 중 선택(게임과 같은 룬 구조 보기), 점멸 위치(D/F) 맞추기
 - 내 최근 20판 전적과 상세
-- 소환사 검색 (Riot 정식 API 키 승인 후 공개)
+- 소환사 검색 `이름#태그` (Riot 정식 API 키 승인 후 공개, 개발 중엔 가짜 Riot 서버로 확인)
 - 트레이 상주, 자동 업데이트, 기능별 켜고 끄기
 
 전체 목록은 [1차 기능](docs/features-v1.md)에 있습니다.
@@ -102,6 +102,20 @@ mock 의 룬·룬 스타일·챔피언·아이템 데이터(`scripts/mock-lcu/da
 mock 은 lockfile 을 OS 임시 폴더 한 곳에 쓰므로 한 번에 하나만 띄운다(둘을 띄우면 나중 것이 앞의 lockfile 을 덮어쓰고, 끌 때 지운다).
 
 Rust TLS 클라이언트로 직접 붙어 보려면 mock 을 켜고 `r` 로 수락 창을 연 채 `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored`.
+
+### 소환사 검색 확인하기 (키 없이)
+
+가짜 Riot 서버로 검색 서버(apps/web)와 앱의 검색 화면을 확인한다. 가짜 계정: `바람의검객#KR1`, `테스트계정#KR2`(언랭크), `초보소환사#0915` — 각 25판.
+
+```bash
+pnpm mock:riot                                                  # 터미널 1: 가짜 Riot 서버 (http://127.0.0.1:3901, MOCK_RIOT_PORT 로 바꿈)
+RIOT_API_KEY=mock RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901 pnpm dev:web   # 터미널 2: 검색 서버
+pnpm dev:desktop                                                # 터미널 3: 앱 → 검색 메뉴
+```
+
+가짜 Riot 서버에서 `t` 를 누르면 다음 요청 하나가 429(Retry-After 5초)가 되어 "잠시 후 다시 시도해 주세요" 를 볼 수 있다. 검색 서버를 끄면 "검색 서버에 연결할 수 없어요". 앱은 개발 빌드에서 검색이 켜지고 `http://localhost:3000` 으로 요청한다(`apps/desktop/.env.example` 참고).
+
+라우트를 가짜 Riot 서버에 실제로 붙여 보는 테스트: `pnpm mock:riot` 을 켠 채 `MOCK_RIOT_URL=http://127.0.0.1:3901 pnpm --filter @lol-air/web exec vitest run app/api/mock-riot.integration.test.ts`.
 
 웹 API 를 개발할 때는 `apps/web/.env.example` 을 `apps/web/.env.local` 로 복사하고 Riot 개발용 키를 넣습니다. 키는 절대 커밋하지 않습니다.
 

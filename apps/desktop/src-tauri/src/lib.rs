@@ -8,6 +8,7 @@ mod matches;
 mod matchmaking;
 mod patch;
 mod runes;
+mod search;
 mod settings;
 mod spells;
 
@@ -15,6 +16,7 @@ use champion::state::ChampionState;
 use lcu::watcher::{LcuState, watch};
 use matches::state::MatchesState;
 use runes::state::RunesState;
+use search::state::SearchState;
 use settings::store::SettingsState;
 use tauri::Manager;
 
@@ -27,6 +29,7 @@ pub fn run() {
         .manage(RunesState::default())
         .manage(ChampionState::default())
         .manage(MatchesState::default())
+        .manage(SearchState::default())
         .setup(|app| {
             app.manage(SettingsState::load(app.handle())?);
             tauri::async_runtime::spawn(watch(app.handle().clone()));
@@ -46,6 +49,9 @@ pub fn run() {
             commands::get_item_build,
             commands::get_recent_matches,
             commands::get_match_detail,
+            commands::search_summoner,
+            commands::search_matches,
+            commands::search_match_detail,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

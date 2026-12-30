@@ -162,13 +162,27 @@ CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 
 ### 2. 앱 ↔ Vercel ↔ Riot API (소환사 검색)
 
 ```
-React 화면 ──HTTPS──▶ lol-air.devwoodie.com/api/... ──HTTPS + 키──▶ Riot API
-   │                      (Vercel 함수, CDN 캐시)
-   └─ SQLite (PC 캐시)
+React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.devwoodie.com/api/... ──HTTPS + X-Riot-Token──▶ Riot API
+                          │                      (Next Route Handler, Vercel CDN 캐시)
+                          └─ SQLite (search-cache.sqlite, 경기 상세 영구 저장)
 ```
 
-- 앱은 Riot API 를 직접 부르지 않는다. 키가 앱에 들어가면 안 되기 때문이다.
-- 다른 사람 검색에만 쓴다. 내 정보는 LCU 로 충분하다.
+- 앱은 Riot API 를 직접 부르지 않는다. 키가 앱에 들어가면 안 되기 때문이다. 키는 서버 환경 변수 `RIOT_API_KEY` 에만 있고 `X-Riot-Token` 헤더로만 보낸다. 오류 응답에는 짧은 한국어 문구만 넣고 Riot 원문·주소·키는 넣지 않는다.
+- 다른 사람 검색에만 쓴다. 내 정보는 LCU 로 충분하다. 롤 연결과 무관하게 동작한다.
+- 요청은 Rust 명령이 보낸다(웹뷰 CORS 를 피하고 경기를 SQLite 에 저장). 서버 주소는 화면의 `VITE_SEARCH_API_BASE`(개발 `http://localhost:3000`, 배포 `https://lol-air.devwoodie.com`)이고, Rust 는 이 두 종류(localhost·127.0.0.1 의 http, 배포 https)만 허용한다.
+- 켜기: `VITE_SEARCH_ENABLED`(개발 기본 켜짐, 배포 기본 꺼짐). 꺼져 있으면 "Riot 정식 API 키 승인 후 열려요".
+- 이름·아이콘: 롤 연결 없이도 보이게 CommunityDragon 한국어(ko_kr) game-data(champion-summary·summoner-spells·perks·perkstyles·items)를 Rust 가 한 번 받아 둔다.
+
+| 서버 라우트                                      | Riot 호출                                                                                          | 응답 · 캐시                                                                                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/summoner?riotId=이름#태그&platform=kr` | account-v1 by-riot-id (지역) → summoner-v4 by-puuid (플랫폼) → league-v4 entries by-puuid (플랫폼) | `{ puuid, gameName, tagLine, profileIconId, summonerLevel, ranks: { solo, flex } }` (랭크는 LCU 랭크 모양) · `public, s-maxage=60, stale-while-revalidate=300` |
+| `GET /api/matches?puuid=&start=0&count=10`       | match-v5 ids by-puuid (지역), count 최대 10                                                        | `{ matchIds }` · `public, s-maxage=60`                                                                                                                         |
+| `GET /api/match/{matchId}`                       | match-v5 match (matchId 앞부분 플랫폼의 지역)                                                      | 화면에 필요한 필드만 줄인 경기(`SearchMatchSchema`) · `public, s-maxage=31536000, immutable`                                                                   |
+
+- 입력은 zod 로 검증(riotId 형식, 플랫폼 목록, puuid·matchId 형식)하고 틀리면 400. Riot 404 → 404 "소환사를 찾을 수 없어요"/"경기를 찾을 수 없어요", Riot 429 → 429 + `Retry-After` 그대로, 키 없음 → 503 "검색 서버 설정이 아직 안 됐어요", 그 밖 → 502. 오류는 `no-store`.
+- 경기 모양: 서버가 match-v5 participant 에서 championId·champLevel·summoner1Id/2Id·핵심 룬(perks.styles[0].selections[0].perk)·보조 스타일(styles[1].style)·item0~6·KDA·CS(totalMinionsKilled + neutralMinionsKilled)·골드·피해량·시야·riotIdGameName/riotIdTagline·win·teamId·gameEndedInEarlySurrender 만 남겨 id 로 내려준다(`compactMatchV5`). 앱(Rust)은 이것을 내 전적(LCU)과 같은 `MatchSummary`·`MatchDetail` 로 바꿔 같은 화면 부품(전적 줄·상세 표)을 쓴다.
+- **호출 제한의 한계**: Vercel 무료 플랜에서 IP 제한 기능이 되는지는 **확인 필요**. 지금은 인스턴스 메모리 토큰 버킷(IP 별 분당 약 30회, 최선 노력)과 Riot 429 존중뿐이다. 서버리스 인스턴스마다 따로 세고 다시 뜨면 비워지므로 정확한 제한이 아니다. 한 사람 검색은 우리 서버 요청 12회(소환사 1 + 목록 1 + 경기 10, 앱에 저장된 경기는 빠짐)라 한 IP 가 1분에 2~3명 정도 검색할 수 있다.
+- 개발·확인용 가짜 Riot 서버: `scripts/mock-riot`(`pnpm mock:riot`). 검색 서버를 `RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901` 로 띄우면 모든 Riot 요청이 여기로 간다. 배포에서는 비워 둔다.
 
 ## 캐시 전략
 
@@ -179,7 +193,8 @@ React 화면 ──HTTPS──▶ lol-air.devwoodie.com/api/... ──HTTPS + �
 | 계정·소환사    | 짧게                     | 짧게                       |
 | 랭크(티어·LP)  | 짧게                     | 짧게                       |
 
-- 처음 10판만 상세를 불러오고 "더 보기"로 나머지.
+- 처음 10판만 상세를 불러오고 "더 보기"로 10판씩.
+- 앱 SQLite(`앱 데이터 폴더/search-cache.sqlite`, 표 `search_matches`)는 matchId 별로 서버가 준 경기를 저장한다. 다시 보면 서버에 묻지 않는다. 못 열면 메모리 캐시로 동작한다. 소환사·목록은 화면 메모리 캐시(TanStack Query, 1분).
 - Riot 이 429 를 주면 `Retry-After` 만큼 기다린다.
 - 서버 DB 는 1차에 두지 않는다. 호출 제한에 걸리면 2차에 검토.
 
