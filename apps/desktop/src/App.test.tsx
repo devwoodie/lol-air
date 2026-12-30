@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
 import { useConnectionStore } from "./features/connection/store";
-import { lcu, onLcuEvent, onLcuStatus } from "./lib/tauri";
+import { useNavigationStore } from "./features/navigation/store";
+import { appVersion, lcu, onLcuEvent, onLcuStatus } from "./lib/tauri";
 
 vi.mock("./lib/tauri", () => ({
   lcu: {
@@ -12,6 +13,7 @@ vi.mock("./lib/tauri", () => ({
   },
   onLcuStatus: vi.fn(),
   onLcuEvent: vi.fn(),
+  appVersion: vi.fn(),
 }));
 
 const SUMMONER = {
@@ -41,6 +43,8 @@ function renderApp() {
 
 beforeEach(() => {
   useConnectionStore.getState().reset();
+  useNavigationStore.getState().reset();
+  vi.mocked(appVersion).mockResolvedValue("0.1.0");
   vi.mocked(lcu.status).mockResolvedValue("waiting");
   vi.mocked(lcu.currentSummoner).mockResolvedValue(SUMMONER);
   vi.mocked(lcu.rankedStats).mockResolvedValue(RANKED);
@@ -130,12 +134,6 @@ describe("연결 상태별 화면", () => {
 const KO_TEXT = /보증을 받지 않았으며/;
 const EN_TEXT = /LOL\.AIR isn't endorsed by Riot Games/;
 
-function openInfo() {
-  const button = screen.getByRole("button", { name: "정보" });
-  fireEvent.click(button);
-  return button;
-}
-
 describe("App", () => {
   it("가운데에 움직이는 로고를 보여 준다", () => {
     renderApp();
@@ -152,45 +150,99 @@ describe("App", () => {
     expect(status).toHaveTextContent("League of Legends를 켜면 자동으로 연결돼요");
   });
 
-  it("메인 화면에는 비보증 문구가 없다", () => {
+  it("메인(홈)에는 비보증 문구와 정보 버튼이 없다", () => {
     renderApp();
     expect(screen.queryByText(KO_TEXT)).not.toBeInTheDocument();
     expect(screen.queryByText(EN_TEXT)).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "정보" })).not.toBeInTheDocument();
+  });
+});
+
+describe("왼쪽 메뉴", () => {
+  const PAGES = ["전적", "룬", "검색", "설정"] as const;
+
+  it("처음은 홈이 선택돼 있다", () => {
+    renderApp();
+    const nav = screen.getByRole("navigation", { name: "주요 메뉴" });
+    expect(within(nav).getByRole("button", { name: "홈" })).toHaveAttribute("aria-current", "page");
+    for (const name of PAGES) {
+      expect(within(nav).getByRole("button", { name })).not.toHaveAttribute("aria-current");
+    }
   });
 
-  it("정보 버튼을 누르면 한국어·영어 비보증 문구를 대화상자로 보여 준다", () => {
+  it.each(PAGES)("%s 버튼을 누르면 그 화면으로 바뀐다", (name) => {
     renderApp();
-    openInfo();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveTextContent(KO_TEXT);
-    expect(dialog).toHaveTextContent(EN_TEXT);
+    const button = screen.getByRole("button", { name });
+    fireEvent.click(button);
+    expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "홈" })).not.toHaveAttribute("aria-current");
   });
 
-  it("열리면 닫기 버튼에 포커스가 가고, 닫으면 정보 버튼으로 돌아온다", () => {
+  it("홈으로 돌아오면 다시 홈 화면", () => {
     renderApp();
-    const trigger = openInfo();
-    const close = screen.getByRole("button", { name: "닫기" });
-    expect(close).toHaveFocus();
-    fireEvent.click(close);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "전적" }));
+    fireEvent.click(screen.getByRole("button", { name: "홈" }));
+    expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
+  });
+});
+
+describe("홈", () => {
+  it("연결 전에는 대기 화면만 있고 자리 카드는 없다", () => {
+    renderApp();
+    expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
+    expect(screen.queryByRole("region", { name: "빠른 설정" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "최근 전적" })).not.toBeInTheDocument();
   });
 
-  it("ESC 로 닫힌다", () => {
+  it("연결되면 내 정보·빠른 설정·최근 전적 카드", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
     renderApp();
-    openInfo();
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("Hide on bush")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+
+    const quick = screen.getByRole("region", { name: "빠른 설정" });
+    expect(quick).toHaveTextContent("준비 중이에요");
+    for (const name of ["자동 수락", "룬 자동 적용", "게임 잡힘 알림"]) {
+      expect(within(quick).getByRole("switch", { name })).toBeDisabled();
+    }
+    expect(screen.getByRole("region", { name: "최근 전적" })).toHaveTextContent("준비 중이에요");
+  });
+});
+
+describe("빈 화면들", () => {
+  it.each(["전적", "룬"])("%s 는 준비 중", (name) => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("main")).toHaveTextContent("준비 중이에요");
   });
 
-  it("바깥을 누르면 닫히고, 안쪽을 누르면 닫히지 않는다", () => {
+  it("검색은 정식 키 승인 뒤에 열린다고 알린다", () => {
     renderApp();
-    openInfo();
-    fireEvent.mouseDown(screen.getByRole("dialog"));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByTestId("dialog-backdrop"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(screen.getByRole("main")).toHaveTextContent("Riot 정식 API 키 승인 후 열려요");
+  });
+});
+
+describe("설정", () => {
+  function openSettings() {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+  }
+
+  it("기능 토글은 아직 비활성", () => {
+    openSettings();
+    const features = screen.getByRole("region", { name: "기능" });
+    for (const name of ["자동 수락", "룬 자동 적용", "스펠 자동 적용", "알림"]) {
+      expect(within(features).getByRole("switch", { name })).toBeDisabled();
+    }
+  });
+
+  it("정보에 앱 버전과 비보증 문구(한국어·영어)", async () => {
+    openSettings();
+    const about = screen.getByRole("region", { name: "정보" });
+    expect(await within(about).findByText("0.1.0")).toBeInTheDocument();
+    expect(about).toHaveTextContent(KO_TEXT);
+    expect(about).toHaveTextContent(EN_TEXT);
   });
 });

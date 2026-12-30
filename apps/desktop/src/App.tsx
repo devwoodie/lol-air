@@ -1,23 +1,38 @@
-import { InfoButton } from "./components/InfoButton";
+import type { ComponentType } from "react";
 import { TitleBar } from "./components/TitleBar";
-import { useConnectionStore } from "./features/connection/store";
 import { useConnectionSync } from "./features/connection/useConnectionSync";
-import { WaitingScreen } from "./features/connection/WaitingScreen";
+import { HomePage } from "./features/home/HomePage";
+import { MatchesPage } from "./features/matches/MatchesPage";
+import { SideNav } from "./features/navigation/SideNav";
+import { useNavigationStore, type Page } from "./features/navigation/store";
+import { RunesPage } from "./features/runes/RunesPage";
+import { SearchPage } from "./features/search/SearchPage";
+import { SettingsPage } from "./features/settings/SettingsPage";
 import { useLcuQuerySync } from "./features/summoner/queries";
-import { SummonerView } from "./features/summoner/SummonerView";
+
+const PAGES: Record<Page, ComponentType> = {
+  home: HomePage,
+  matches: MatchesPage,
+  runes: RunesPage,
+  search: SearchPage,
+  settings: SettingsPage,
+};
 
 function App() {
   useConnectionSync();
   useLcuQuerySync();
-  const connected = useConnectionStore((state) => state.status === "connected");
+  const page = useNavigationStore((state) => state.page);
+  const CurrentPage = PAGES[page];
 
   return (
     <div className="flex h-full flex-col">
       <TitleBar />
-      <main className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
-        {connected ? <SummonerView /> : <WaitingScreen />}
-        <InfoButton className="absolute right-3 bottom-3" />
-      </main>
+      <div className="flex min-h-0 flex-1">
+        <SideNav />
+        <main className="min-w-0 flex-1 overflow-y-auto bg-air-bg">
+          <CurrentPage />
+        </main>
+      </div>
     </div>
   );
 }

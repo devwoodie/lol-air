@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -14,6 +15,11 @@ export const lcu = {
   currentSummoner: () => invoke<unknown>("get_current_summoner"),
   rankedStats: () => invoke<unknown>("get_ranked_stats"),
 };
+
+/** 앱 버전 (tauri.conf.json 의 version) */
+export function appVersion(): Promise<string> {
+  return getVersion();
+}
 
 type Unsubscribe = () => void;
 

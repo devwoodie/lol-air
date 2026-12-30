@@ -22,7 +22,7 @@ export function SummonerSkeleton() {
     <div
       role="status"
       aria-label="소환사 정보를 불러오는 중"
-      className="flex w-full max-w-sm animate-pulse flex-col gap-2 motion-reduce:animate-none"
+      className="flex w-full animate-pulse flex-col gap-2 motion-reduce:animate-none"
     >
       <div className="flex items-center gap-3 rounded-xl bg-air-surface p-3">
         <div className="size-10 rounded-lg bg-air-surface-2" />

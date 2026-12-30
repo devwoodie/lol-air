@@ -31,7 +31,7 @@ export function SummonerView() {
   if (!summoner.data || !ranked.data) return <SummonerSkeleton />;
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2">
+    <div className="flex w-full flex-col gap-2">
       <ProfileCard summoner={summoner.data} />
       <div className="grid grid-cols-2 gap-2">
         <RankCard title="솔로 랭크" rank={ranked.data.solo} />

@@ -1,0 +1,40 @@
+interface ToggleRowProps {
+  label: string;
+  description?: string;
+  checked?: boolean;
+  /** 기능이 생기기 전까지는 비활성 */
+  disabled?: boolean;
+  onChange?: (checked: boolean) => void;
+}
+
+/** 이름 + 켜고 끄기 스위치 한 줄. 지금은 모두 비활성(흐림)으로 쓴다. */
+export function ToggleRow({
+  label,
+  description,
+  checked = false,
+  disabled = false,
+  onChange,
+}: ToggleRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <p className="text-xs text-air-text">{label}</p>
+        {description && <p className="mt-0.5 text-[11px] text-air-faint">{description}</p>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-label={label}
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange?.(!checked)}
+        className={`relative h-4 w-7 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-air-accent disabled:cursor-not-allowed disabled:opacity-40 ${checked ? "bg-air-accent" : "bg-air-surface-2"}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute top-0.5 left-0.5 size-3 rounded-full transition-transform ${checked ? "translate-x-3 bg-air-on-accent" : "bg-air-faint"}`}
+        />
+      </button>
+    </div>
+  );
+}
