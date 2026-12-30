@@ -1,8 +1,8 @@
 //! 우리 룬 페이지("LOL.AIR 챔피언")에 추천 룬을 쓴다. 사용자 페이지는 건드리지 않는다.
 //! 엔드포인트·본문 모양은 실제 클라이언트로 확인 필요.
 
+use crate::error_body::{ErrorKind, serialize_as_error_body};
 use reqwest::Method;
-use serde::Serialize;
 use serde_json::{Value, json};
 use thiserror::Error;
 
@@ -16,8 +16,7 @@ pub const PAGES_PATH: &str = "/lol-perks/v1/pages";
 pub const INVENTORY_PATH: &str = "/lol-perks/v1/inventory";
 pub const CURRENT_PAGE_PATH: &str = "/lol-perks/v1/currentpage";
 
-#[derive(Debug, Clone, PartialEq, Eq, Error, Serialize)]
-#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum RuneError {
     #[error(
         "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요."
@@ -30,6 +29,19 @@ pub enum RuneError {
     #[error("롤 클라이언트 요청 실패: {0}")]
     Lcu(String),
 }
+
+impl ErrorKind for RuneError {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::PagesFull => "pagesFull",
+            Self::InvalidPerks => "invalidPerks",
+            Self::NotInChampSelect => "notInChampSelect",
+            Self::Lcu(_) => "lcu",
+        }
+    }
+}
+
+serialize_as_error_body!(RuneError);
 
 impl From<LcuError> for RuneError {
     fn from(error: LcuError) -> Self {
@@ -278,5 +290,20 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(first, second, "두 번째는 같은 페이지를 고친다");
+    }
+
+    #[test]
+    fn 오류는_kind_와_전체_문구로_나간다() {
+        assert_eq!(
+            serde_json::to_value(RuneError::PagesFull).unwrap(),
+            json!({
+                "kind": "pagesFull",
+                "message": "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요."
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(RuneError::Lcu("x".into())).unwrap(),
+            json!({ "kind": "lcu", "message": "롤 클라이언트 요청 실패: x" })
+        );
     }
 }

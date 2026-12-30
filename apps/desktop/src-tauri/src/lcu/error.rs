@@ -1,9 +1,8 @@
-use serde::Serialize;
+use crate::error_body::{ErrorKind, serialize_as_error_body};
 use thiserror::Error;
 
 /// 화면에 넘기는 LCU 오류. `{ kind, message }` 로 직렬화된다.
-#[derive(Debug, Error, Serialize)]
-#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
+#[derive(Debug, Error)]
 pub enum LcuError {
     #[error("롤 클라이언트에 연결되어 있지 않습니다")]
     NotConnected,
@@ -14,6 +13,19 @@ pub enum LcuError {
     #[error("롤 클라이언트 응답을 읽지 못했습니다: {0}")]
     Parse(String),
 }
+
+impl ErrorKind for LcuError {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::NotConnected => "notConnected",
+            Self::Request(_) => "request",
+            Self::Status(_) => "status",
+            Self::Parse(_) => "parse",
+        }
+    }
+}
+
+serialize_as_error_body!(LcuError);
 
 impl From<reqwest::Error> for LcuError {
     fn from(error: reqwest::Error) -> Self {
@@ -28,5 +40,23 @@ impl From<reqwest::Error> for LcuError {
 impl From<serde_json::Error> for LcuError {
     fn from(error: serde_json::Error) -> Self {
         Self::Parse(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn 오류는_kind_와_전체_문구로_나간다() {
+        assert_eq!(
+            serde_json::to_value(LcuError::NotConnected).unwrap(),
+            json!({ "kind": "notConnected", "message": "롤 클라이언트에 연결되어 있지 않습니다" })
+        );
+        assert_eq!(
+            serde_json::to_value(LcuError::Status(404)).unwrap(),
+            json!({ "kind": "status", "message": "롤 클라이언트 응답 상태 404" })
+        );
     }
 }
