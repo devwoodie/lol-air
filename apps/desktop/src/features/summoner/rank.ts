@@ -21,13 +21,13 @@ const DIVISION_NUMBERS: Readonly<Record<string, string>> = {
   IV: "4",
 };
 
-export const UNRANKED_LABEL = "배치 전";
+export const UNRANKED_LABEL = "Unranked";
 
 export function tierName(tier: string): string {
   return TIER_NAMES[tier] ?? tier;
 }
 
-/** "골드 2", "마스터", 티어가 없으면 "배치 전" */
+/** "골드 2", "마스터", 티어가 없으면 "Unranked" */
 export function formatTier(tier: string | null, division: string | null): string {
   if (!tier) return UNRANKED_LABEL;
   const name = tierName(tier);

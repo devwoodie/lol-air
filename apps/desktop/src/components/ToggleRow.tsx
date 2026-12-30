@@ -9,7 +9,7 @@ interface ToggleRowProps {
   onChange?: (checked: boolean) => void;
 }
 
-/** 이름 + 켜고 끄기 스위치 한 줄. 지금은 모두 비활성(흐림)으로 쓴다. */
+/** 이름 + 켜고 끄기 스위치 한 줄. 아직 없는 기능은 비활성(흐림)으로 둔다. */
 export function ToggleRow({
   label,
   hint,

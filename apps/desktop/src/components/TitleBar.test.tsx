@@ -29,17 +29,17 @@ describe("TitleBar", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("Windows 에서는 최소화·최대화·닫기 버튼 3개를 그리고 각각 창을 조작한다", () => {
+  it("Windows 에서는 최소화·닫기 버튼 2개만 (창 크기 고정이라 최대화 없음)", () => {
     render(<TitleBar platform="windows" />);
-    expect(screen.getAllByRole("button")).toHaveLength(3);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "창 최대화" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "창 최소화" }));
-    fireEvent.click(screen.getByRole("button", { name: "창 최대화" }));
     fireEvent.click(screen.getByRole("button", { name: "창 닫기" }));
 
     expect(appWindow.minimize).toHaveBeenCalledTimes(1);
-    expect(appWindow.toggleMaximize).toHaveBeenCalledTimes(1);
     expect(appWindow.close).toHaveBeenCalledTimes(1);
+    expect(appWindow.toggleMaximize).not.toHaveBeenCalled();
   });
 
   it("바를 누르고 끌면 창을 옮긴다", () => {
@@ -48,11 +48,11 @@ describe("TitleBar", () => {
     expect(appWindow.startDragging).toHaveBeenCalledTimes(1);
   });
 
-  it("바를 더블클릭하면 최대화를 토글한다", () => {
+  it("바를 더블클릭해도 최대화하지 않는다", () => {
     render(<TitleBar platform="macos" />);
     fireEvent.mouseDown(screen.getByRole("banner"), { button: 0, detail: 2 });
-    expect(appWindow.toggleMaximize).toHaveBeenCalledTimes(1);
-    expect(appWindow.startDragging).not.toHaveBeenCalled();
+    fireEvent.doubleClick(screen.getByRole("banner"));
+    expect(appWindow.toggleMaximize).not.toHaveBeenCalled();
   });
 
   it("창 버튼을 눌러도 끌기는 시작하지 않는다", () => {

@@ -70,6 +70,22 @@
   }
 }
 
+@layer base {
+  /* Tailwind v4 기본은 button 커서가 default. 누를 수 있는 건 모두 손가락으로 */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"]:not(:disabled),
+  [role="radio"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  /* 요청 중(aria-busy)에는 눌러도 무시하되 금지 커서 대신 진행 중 커서 */
+  [aria-busy="true"] {
+    cursor: progress;
+  }
+}
+
 html,
 body,
 #root {

@@ -25,8 +25,8 @@ describe("formatTier", () => {
     expect(formatTier("CHALLENGER", "I")).toBe("챌린저");
   });
 
-  it("티어가 없으면 배치 전", () => {
-    expect(formatTier(null, null)).toBe("배치 전");
+  it("티어가 없으면 Unranked", () => {
+    expect(formatTier(null, null)).toBe("Unranked");
   });
 
   it("단계가 없으면 티어만", () => {

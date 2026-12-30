@@ -8,9 +8,8 @@ import { WindowControls } from "./WindowControls";
 const MAC_TRAFFIC_LIGHT_INSET = "pl-[70px]";
 
 /**
- * 직접 그린 타이틀 바. 바 전체가 창 끌기 영역이고, 더블클릭하면 최대화를 토글한다.
- * data-tauri-drag-region 을 함께 달면 Tauri 기본 처리와 겹쳐 끌기·최대화가 두 번 실행되므로,
- * 끌기·더블클릭은 이 핸들러에서만 처리한다.
+ * 직접 그린 타이틀 바. 바 전체가 창 끌기 영역이다. 창 크기가 고정(960x640)이라 더블클릭 최대화는 없다.
+ * data-tauri-drag-region 은 더블클릭 최대화까지 함께 처리하므로 쓰지 않고, 끌기만 이 핸들러에서 한다.
  */
 export function TitleBar({ platform = detectPlatform() }: { platform?: Platform }) {
   const isMac = platform === "macos";
@@ -18,12 +17,7 @@ export function TitleBar({ platform = detectPlatform() }: { platform?: Platform 
   function handleMouseDown(event: MouseEvent<HTMLElement>) {
     if (event.button !== 0) return;
     if ((event.target as HTMLElement).closest("button")) return;
-    const appWindow = getCurrentWindow();
-    if (event.detail === 2) {
-      void appWindow.toggleMaximize();
-    } else {
-      void appWindow.startDragging();
-    }
+    void getCurrentWindow().startDragging();
   }
 
   return (

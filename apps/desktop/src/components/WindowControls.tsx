@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, X, type LucideIcon } from "lucide-react";
+import { Minus, X, type LucideIcon } from "lucide-react";
 
 interface ControlProps {
   label: string;
@@ -22,16 +22,11 @@ function Control({ label, icon: Icon, onClick, danger = false }: ControlProps) {
   );
 }
 
-/** Windows·Linux 용 창 버튼(최소화·최대화·닫기). Mac 은 OS 신호등 버튼을 쓴다. */
+/** Windows·Linux 용 창 버튼(최소화·닫기). 창 크기가 고정이라 최대화는 없다. Mac 은 OS 신호등 버튼을 쓴다. */
 export function WindowControls() {
   return (
     <div className="flex h-full">
       <Control label="창 최소화" icon={Minus} onClick={() => void getCurrentWindow().minimize()} />
-      <Control
-        label="창 최대화"
-        icon={Square}
-        onClick={() => void getCurrentWindow().toggleMaximize()}
-      />
       <Control label="창 닫기" icon={X} onClick={() => void getCurrentWindow().close()} danger />
     </div>
   );

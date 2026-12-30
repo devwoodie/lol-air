@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
-import { Disclaimer } from "../../components/Disclaimer";
 import { PageLayout } from "../../components/PageLayout";
-import { ToggleRow } from "../../components/ToggleRow";
 import { appVersion } from "../../lib/tauri";
+import { LegalNotice } from "./LegalNotice";
 import { MatchSettingsRows } from "./MatchSettingsRows";
 import { RuneAutoApplyRow } from "./RuneAutoApplyRow";
+import { FlashKeyRow } from "./FlashKeyRow";
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -30,21 +30,19 @@ function AppVersion() {
 
 export function SettingsPage() {
   return (
-    <PageLayout title="설정">
-      <div className="flex max-w-xl flex-col gap-5">
+    <PageLayout title="설정" width="narrow">
+      <div className="flex flex-col gap-5">
         <SettingsSection title="기능">
           <MatchSettingsRows detailed />
           <RuneAutoApplyRow detailed />
-          <ToggleRow label="스펠 자동 적용" description="준비 중이에요" disabled />
+          <FlashKeyRow />
         </SettingsSection>
         <SettingsSection title="정보">
           <div className="flex items-center justify-between py-2">
             <span className="text-xs text-air-text">버전</span>
             <AppVersion />
           </div>
-          <div className="py-2">
-            <Disclaimer />
-          </div>
+          <LegalNotice />
         </SettingsSection>
       </div>
     </PageLayout>

@@ -5,8 +5,10 @@ import { HomePage } from "./features/home/HomePage";
 import { MatchesPage } from "./features/matches/MatchesPage";
 import { SideNav } from "./features/navigation/SideNav";
 import { useNavigationStore, type Page } from "./features/navigation/store";
+import { useLeaveHiddenPages } from "./features/navigation/useLeaveHiddenPages";
 import { RunesPage } from "./features/runes/RunesPage";
 import { useChampSelectSync } from "./features/runes/useChampSelect";
+import { useOpenRunesOnChampSelect } from "./features/runes/useOpenRunesOnChampSelect";
 import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { useReadyCheckSync } from "./features/matchmaking/useReadyCheckSync";
@@ -27,6 +29,8 @@ function App() {
   useSettingsSync();
   useReadyCheckSync();
   useChampSelectSync();
+  useOpenRunesOnChampSelect();
+  useLeaveHiddenPages();
   const page = useNavigationStore((state) => state.page);
   const CurrentPage = PAGES[page];
 

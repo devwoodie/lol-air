@@ -27,7 +27,7 @@ vi.mock("./lib/tauri", () => ({
   settingsApi: { get: vi.fn(), update: vi.fn() },
   onSettingsChanged: vi.fn(),
   onReadyCheck: vi.fn(() => () => {}),
-  runesApi: { champSelect: vi.fn(), apply: vi.fn() },
+  runesApi: { champSelect: vi.fn(), apply: vi.fn(), styles: vi.fn() },
   onChampSelectChanged: vi.fn(),
   onRunesApplied: vi.fn(() => () => {}),
 }));
@@ -41,6 +41,7 @@ const INACTIVE_CHAMP_SELECT = {
   recommendations: [],
   appliedIndex: null,
   error: null,
+  spells: null,
 };
 
 const rune = (id: number, name: string) => ({ id, name, iconUrl: `https://cdn.test/${id}.png` });
@@ -66,6 +67,74 @@ function recommendation(index: number, keystone: [number, string], primary: [num
   };
 }
 
+const SHARD_SLOTS = [
+  {
+    kind: "statMod",
+    perks: [rune(5008, "적응형 능력치"), rune(5005, "공격 속도"), rune(5007, "스킬 가속")],
+  },
+  {
+    kind: "statMod",
+    perks: [rune(5008, "적응형 능력치"), rune(5010, "이동 속도"), rune(5001, "체력 증가")],
+  },
+  { kind: "statMod", perks: [rune(5011, "체력"), rune(5013, "강인함"), rune(5001, "체력 증가")] },
+];
+
+const RUNE_STYLES = [
+  {
+    id: 8100,
+    name: "지배",
+    iconUrl: null,
+    slots: [
+      {
+        kind: "keystone",
+        perks: [rune(8112, "감전"), rune(8128, "어둠의 수확"), rune(9923, "칼날비")],
+      },
+      {
+        kind: "regular",
+        perks: [rune(8126, "비열한 한 방"), rune(8139, "피의 맛"), rune(8143, "돌발 일격")],
+      },
+      {
+        kind: "regular",
+        perks: [rune(8137, "육감"), rune(8138, "사냥의 증표"), rune(8141, "깊은 와드")],
+      },
+      {
+        kind: "regular",
+        perks: [
+          rune(8135, "보물 사냥꾼"),
+          rune(8105, "끈질긴 사냥꾼"),
+          rune(8106, "궁극의 사냥꾼"),
+        ],
+      },
+      ...SHARD_SLOTS,
+    ],
+  },
+  {
+    id: 8200,
+    name: "마법",
+    iconUrl: null,
+    slots: [
+      { kind: "keystone", perks: [rune(8214, "콩콩이 소환"), rune(8229, "신비로운 유성")] },
+      {
+        kind: "regular",
+        perks: [
+          rune(8224, "액시옴 비전 마법사"),
+          rune(8226, "마나순환 팔찌"),
+          rune(8275, "빛의 망토"),
+        ],
+      },
+      {
+        kind: "regular",
+        perks: [rune(8210, "깨달음"), rune(8234, "기민함"), rune(8233, "절대 집중")],
+      },
+      {
+        kind: "regular",
+        perks: [rune(8237, "주문 작열"), rune(8232, "물 위를 걷는 자"), rune(8236, "폭풍의 결집")],
+      },
+      ...SHARD_SLOTS,
+    ],
+  },
+];
+
 const ARI_CHAMP_SELECT = {
   active: true,
   championId: 103,
@@ -79,6 +148,7 @@ const ARI_CHAMP_SELECT = {
   ],
   appliedIndex: null,
   error: null,
+  spells: null,
 };
 
 const SUMMONER = {
@@ -117,9 +187,11 @@ beforeEach(() => {
     autoAccept: { ...DEFAULT_SETTINGS.autoAccept, ...patch.autoAccept },
     matchFoundNotify: { ...DEFAULT_SETTINGS.matchFoundNotify, ...patch.matchFoundNotify },
     runeAutoApply: { ...DEFAULT_SETTINGS.runeAutoApply, ...patch.runeAutoApply },
+    flashKey: patch.flashKey ?? DEFAULT_SETTINGS.flashKey,
   }));
   vi.mocked(runesApi.champSelect).mockResolvedValue(INACTIVE_CHAMP_SELECT);
   vi.mocked(runesApi.apply).mockResolvedValue("LOL.AIR 아리");
+  vi.mocked(runesApi.styles).mockResolvedValue(RUNE_STYLES);
   vi.mocked(onChampSelectChanged).mockImplementation((handler) => {
     emitChampSelect = handler;
     return () => {};
@@ -167,9 +239,20 @@ describe("연결 상태별 화면", () => {
     expect(solo).toHaveTextContent("12승 10패");
     expect(solo).toHaveTextContent("55%");
 
+    expect(within(solo).getByAltText("골드 엠블럼")).toHaveAttribute(
+      "src",
+      "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/gold.png",
+    );
+
     const flex = screen.getByRole("region", { name: "자유 랭크" });
-    expect(flex).toHaveTextContent("배치 전");
+    expect(within(flex).getByText("Unranked")).toHaveClass("text-sm", "font-semibold");
+    expect(flex).toHaveTextContent("이번 시즌 기록이 없어요");
+    expect(flex).not.toHaveTextContent("언랭크");
     expect(flex).not.toHaveTextContent("LP");
+    expect(within(flex).getByAltText("Unranked 엠블럼")).toHaveAttribute(
+      "src",
+      "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/unranked.png",
+    );
   });
 
   it("불러오는 동안 카드 모양 자리 표시", async () => {
@@ -242,10 +325,22 @@ describe("App", () => {
 });
 
 describe("왼쪽 메뉴", () => {
-  const PAGES = ["전적", "룬", "검색", "설정"] as const;
+  const PAGES = ["검색", "전적", "룬", "설정"] as const;
 
-  it("처음은 홈이 선택돼 있다", () => {
+  function navButtons() {
+    return within(screen.getByRole("navigation", { name: "주요 메뉴" }))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"));
+  }
+
+  async function renderConnected() {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
     renderApp();
+    await screen.findByText("Hide on bush");
+  }
+
+  it("처음은 홈이 선택돼 있다", async () => {
+    await renderConnected();
     const nav = screen.getByRole("navigation", { name: "주요 메뉴" });
     expect(within(nav).getByRole("button", { name: "홈" })).toHaveAttribute("aria-current", "page");
     for (const name of PAGES) {
@@ -253,8 +348,13 @@ describe("왼쪽 메뉴", () => {
     }
   });
 
-  it.each(PAGES)("%s 버튼을 누르면 그 화면으로 바뀐다", (name) => {
-    renderApp();
+  it("순서는 홈 → 검색 → 전적 → 룬, 설정은 맨 아래", async () => {
+    await renderConnected();
+    expect(navButtons()).toEqual(["홈", "검색", "전적", "룬", "설정"]);
+  });
+
+  it.each(PAGES)("%s 버튼을 누르면 그 화면으로 바뀐다", async (name) => {
+    await renderConnected();
     const button = screen.getByRole("button", { name });
     fireEvent.click(button);
     expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
@@ -264,9 +364,43 @@ describe("왼쪽 메뉴", () => {
 
   it("홈으로 돌아오면 다시 홈 화면", () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "전적" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     fireEvent.click(screen.getByRole("button", { name: "홈" }));
     expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
+  });
+
+  it("연결 전에는 전적·룬을 숨긴다 (홈·검색·설정만)", () => {
+    renderApp();
+    expect(navButtons()).toEqual(["홈", "검색", "설정"]);
+    expect(screen.queryByRole("button", { name: "전적" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "룬" })).not.toBeInTheDocument();
+  });
+
+  it("연결되면 전적·룬이 나타나 누를 수 있고, 끊기면 다시 숨는다", async () => {
+    renderApp();
+    await waitFor(() => expect(onLcuStatus).toHaveBeenCalled());
+    act(() => emitStatus("connected"));
+    expect(navButtons()).toEqual(["홈", "검색", "전적", "룬", "설정"]);
+    fireEvent.click(screen.getByRole("button", { name: "룬" }));
+    expect(screen.getByRole("heading", { level: 1, name: "룬" })).toBeInTheDocument();
+    act(() => emitStatus("disconnected"));
+    expect(navButtons()).toEqual(["홈", "검색", "설정"]);
+  });
+
+  it.each(["전적", "룬"])("%s 화면에 있다가 끊기면 홈으로", async (name) => {
+    await renderConnected();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
+    act(() => emitStatus("disconnected"));
+    expect(screen.getByRole("button", { name: "홈" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
+  });
+
+  it("검색·설정에 있을 때 끊기면 그대로", async () => {
+    await renderConnected();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    act(() => emitStatus("disconnected"));
+    expect(screen.getByRole("heading", { level: 1, name: "설정" })).toBeInTheDocument();
   });
 });
 
@@ -315,7 +449,7 @@ describe("설정", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
   }
 
-  it("자동 수락·게임 잡힘 알림·룬 자동 적용은 동작하고 스펠은 아직 비활성", async () => {
+  it("자동 수락·게임 잡힘 알림·룬 자동 적용이 동작하고 점멸 위치를 고른다", async () => {
     openSettings();
     const features = screen.getByRole("region", { name: "기능" });
     const toggle = await within(features).findByRole("switch", { name: "자동 수락" });
@@ -326,15 +460,52 @@ describe("설정", () => {
     );
     expect(within(features).getByText("3초 뒤")).toBeInTheDocument();
     expect(within(features).getByRole("switch", { name: "룬 자동 적용" })).toBeEnabled();
-    expect(within(features).getByRole("switch", { name: "스펠 자동 적용" })).toBeDisabled();
+    expect(within(features).queryByRole("switch", { name: /스펠/ })).not.toBeInTheDocument();
+    expect(within(features).getByRole("radiogroup", { name: "점멸 위치" })).toBeInTheDocument();
   });
 
-  it("정보에 앱 버전과 비보증 문구(한국어·영어)", async () => {
+  it("제목과 내용이 같은 가운데 칸에 있다", () => {
+    openSettings();
+    const column = screen.getByRole("heading", { level: 1, name: "설정" }).parentElement;
+    expect(column).toHaveClass("mx-auto", "w-full", "max-w-xl");
+    expect(column).toContainElement(screen.getByRole("region", { name: "기능" }));
+    expect(column).toContainElement(screen.getByRole("region", { name: "정보" }));
+  });
+
+  it("다른 화면은 좁은 칸을 쓰지 않는다", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    const column = screen.getByRole("heading", { level: 1, name: "검색" }).parentElement;
+    expect(column).not.toHaveClass("max-w-xl");
+  });
+
+  it("정보에 버전 줄이 보인다", async () => {
     openSettings();
     const about = screen.getByRole("region", { name: "정보" });
-    expect(await within(about).findByText("0.1.0")).toBeInTheDocument();
-    expect(about).toHaveTextContent(KO_TEXT);
-    expect(about).toHaveTextContent(EN_TEXT);
+    expect(within(about).getByText("버전")).toBeVisible();
+    expect(await within(about).findByText("0.1.0")).toBeVisible();
+  });
+
+  it("법적 고지는 기본 접힘, 누르면 한국어·영어 문구가 펼쳐지고 다시 누르면 접힌다", () => {
+    openSettings();
+    const about = screen.getByRole("region", { name: "정보" });
+    const toggle = within(about).getByRole("button", { name: "법적 고지" });
+    const panelId = toggle.getAttribute("aria-controls") as string;
+    const panel = document.getElementById(panelId);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).not.toBeVisible();
+    expect(within(about).queryByText(KO_TEXT)).not.toBeVisible();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toBeVisible();
+    expect(within(about).getByText(KO_TEXT)).toBeVisible();
+    expect(within(about).getByText(EN_TEXT)).toBeVisible();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).not.toBeVisible();
   });
 });
 
@@ -392,6 +563,7 @@ describe("매칭 설정", () => {
         autoAccept: { enabled: true },
         matchFoundNotify: { enabled: false },
         runeAutoApply: { enabled: true },
+        flashKey: "keep",
       }),
     );
     // 쿼리 갱신은 다음 틱에 화면에 반영된다
@@ -408,46 +580,59 @@ describe("매칭 설정", () => {
   });
 });
 
-describe("추천 룬", () => {
-  async function connectedHome(view: unknown = ARI_CHAMP_SELECT) {
+describe("룬 화면 (챔피언 선택 중)", () => {
+  /** 챔피언 선택 중이면 룬 화면으로 자동 이동한다 */
+  async function runesScreen(view: unknown = ARI_CHAMP_SELECT) {
     vi.mocked(lcu.status).mockResolvedValue("connected");
     vi.mocked(runesApi.champSelect).mockResolvedValue(view);
     renderApp();
-    return screen.findByRole("region", { name: "추천 룬 · 아리 미드" });
+    return screen.findByRole("radiogroup", { name: "룬 선택" });
   }
 
-  it("챔피언 선택 중이 아니면 홈에 카드가 없다", async () => {
-    vi.mocked(lcu.status).mockResolvedValue("connected");
-    renderApp();
-    await screen.findByText("Hide on bush");
-    expect(screen.queryByRole("region", { name: /추천 룬/ })).not.toBeInTheDocument();
+  const radios = (group: HTMLElement) => within(group).getAllByRole("radio");
+
+  it("머리줄: 룬 · 챔피언 포지션 + 적용될 페이지 이름", async () => {
+    await runesScreen();
+    expect(screen.getByRole("heading", { level: 1, name: "룬 · 아리 미드" })).toBeInTheDocument();
+    expect(screen.getByText("LOL.AIR 아리")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent("LOL.AIR 아리 페이지에 적용돼요");
+    expect(screen.getByRole("button", { name: "룬" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("챔피언 선택 중이면 홈 맨 위에 추천 3개", async () => {
-    const card = await connectedHome();
-    const buttons = within(card).getAllByRole("button");
-    expect(buttons).toHaveLength(3);
-    expect(buttons[0]).toHaveTextContent("감전");
-    expect(buttons[1]).toHaveTextContent("콩콩이 소환");
-    expect(buttons[2]).toHaveTextContent("선제공격");
+  it("추천 3개를 한 줄 카드로, 배지는 추천 1·2·3", async () => {
+    const group = await runesScreen();
+    const cards = radios(group);
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toHaveTextContent("감전");
+    expect(cards[0]).toHaveTextContent("지배 · 마법");
+    expect(cards[1]).toHaveTextContent("콩콩이 소환");
+    expect(cards[2]).toHaveTextContent("선제공격");
+    expect(cards.map((card) => card.textContent?.match(/추천 \d/)?.[0])).toEqual([
+      "추천 1",
+      "추천 2",
+      "추천 3",
+    ]);
+    for (const card of cards) expect(card).toHaveAttribute("aria-checked", "false");
   });
 
   it("누르면 apply_rune_page 에 번호를 보낸다", async () => {
-    const card = await connectedHome();
-    fireEvent.click(within(card).getByRole("button", { name: /콩콩이 소환/ }));
+    const group = await runesScreen();
+    fireEvent.click(within(group).getByRole("radio", { name: /콩콩이 소환/ }));
     await waitFor(() => expect(runesApi.apply).toHaveBeenCalledWith(1));
   });
 
-  it("적용된 추천에 적용됨 표시", async () => {
-    const card = await connectedHome({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
-    const [first, second] = within(card).getAllByRole("button");
+  it("적용된 카드는 aria-checked 와 적용됨 배지", async () => {
+    const group = await runesScreen({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
+    const [first, second] = radios(group);
+    expect(first).toHaveAttribute("aria-checked", "true");
     expect(first).toHaveTextContent("적용됨");
-    expect(first).toHaveAttribute("aria-pressed", "true");
-    expect(second).not.toHaveTextContent("적용됨");
+    expect(first).not.toHaveTextContent("추천 1");
+    expect(second).toHaveAttribute("aria-checked", "false");
+    expect(second).toHaveTextContent("추천 2");
   });
 
-  it("칸이 가득 차면 안내 한 줄", async () => {
-    const card = await connectedHome({
+  it("칸이 가득 차면 머리줄 아래 안내 한 줄", async () => {
+    await runesScreen({
       ...ARI_CHAMP_SELECT,
       error: {
         kind: "pagesFull",
@@ -455,37 +640,51 @@ describe("추천 룬", () => {
           "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요.",
       },
     });
-    expect(card).toHaveTextContent(
-      "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요.",
-    );
-  });
-
-  it("champselect://changed 가 오면 카드가 나타난다", async () => {
-    vi.mocked(lcu.status).mockResolvedValue("connected");
-    renderApp();
-    await screen.findByText("Hide on bush");
-    act(() => emitChampSelect(ARI_CHAMP_SELECT));
-    expect(await screen.findByRole("region", { name: "추천 룬 · 아리 미드" })).toBeInTheDocument();
-  });
-
-  it("룬 화면: 챔피언 선택 전에는 안내", async () => {
-    vi.mocked(lcu.status).mockResolvedValue("connected");
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "룬" }));
     expect(
-      await screen.findByText("챔피언 선택이 시작되면 추천 룬이 여기 나와요"),
+      screen.getByText(
+        "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요.",
+      ),
     ).toBeInTheDocument();
   });
 
-  it("룬 화면: 챔피언 선택 중이면 9개 룬까지 자세히", async () => {
+  it("챔피언 선택이 시작되면 룬 화면으로 한 번 이동하고 홈에는 카드가 없다", async () => {
     vi.mocked(lcu.status).mockResolvedValue("connected");
-    vi.mocked(runesApi.champSelect).mockResolvedValue(ARI_CHAMP_SELECT);
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "룬" }));
-    const card = await screen.findByRole("region", { name: "추천 룬 · 아리 미드" });
-    const lists = within(card).getAllByRole("list", { name: /룬 9개/ });
-    expect(lists).toHaveLength(3);
-    expect(within(lists[0] as HTMLElement).getAllByRole("listitem")).toHaveLength(9);
+    await screen.findByText("Hide on bush");
+    expect(screen.queryByRole("radiogroup", { name: "룬 선택" })).not.toBeInTheDocument();
+    act(() => emitChampSelect(ARI_CHAMP_SELECT));
+    expect(await screen.findByRole("radiogroup", { name: "룬 선택" })).toBeInTheDocument();
+
+    // 사용자가 홈으로 가면 그대로 둔다 (홈에는 추천 카드 없음)
+    fireEvent.click(screen.getByRole("button", { name: "홈" }));
+    act(() => emitChampSelect({ ...ARI_CHAMP_SELECT, appliedIndex: 0 }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "홈" })).toHaveAttribute("aria-current", "page"),
+    );
+    expect(screen.queryByRole("radiogroup", { name: "룬 선택" })).not.toBeInTheDocument();
+  });
+
+  it("챔피언 선택이 끝나면 화면은 그대로, 빈 상태로", async () => {
+    await runesScreen();
+    act(() => emitChampSelect(INACTIVE_CHAMP_SELECT));
+    expect(
+      await screen.findByText("챔피언 선택이 시작되면 추천 룬이 여기 나와요"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "룬" })).toBeInTheDocument();
+  });
+
+  it("지금 스펠 D·F 를 구조 카드 아래에", async () => {
+    await runesScreen({
+      ...ARI_CHAMP_SELECT,
+      spells: { d: rune(14, "점화"), f: rune(4, "점멸") },
+    });
+    const spells = screen.getByRole("list", { name: "지금 스펠" });
+    const [d, f] = within(spells).getAllByRole("listitem");
+    expect(d).toHaveTextContent("D");
+    expect(d).toHaveTextContent("점화");
+    expect(f).toHaveTextContent("F");
+    expect(f).toHaveTextContent("점멸");
+    expect(screen.queryByRole("button", { name: /프리셋/ })).not.toBeInTheDocument();
   });
 
   it("룬 자동 적용을 끈다", async () => {
@@ -495,6 +694,7 @@ describe("추천 룬", () => {
     const toggle = within(quick).getByRole("switch", { name: "룬 자동 적용" });
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(within(quick).queryByRole("switch", { name: /스펠/ })).not.toBeInTheDocument();
     fireEvent.click(toggle);
     await waitFor(() =>
       expect(settingsApi.update).toHaveBeenCalledWith({ runeAutoApply: { enabled: false } }),
@@ -502,74 +702,122 @@ describe("추천 룬", () => {
   });
 });
 
-describe("연결이 필요한 메뉴", () => {
-  const NEEDS_CONNECTION = ["전적", "룬"] as const;
-  const ALWAYS = ["홈", "검색", "설정"] as const;
-  const HINT = "롤 클라이언트에 연결되면 쓸 수 있어요";
-  const NOT_CONNECTED = "롤을 켜면 여기에 나와요";
-
-  function navButton(name: string) {
-    return within(screen.getByRole("navigation", { name: "주요 메뉴" })).getByRole("button", {
-      name,
-    });
+describe("룬 구조", () => {
+  async function runeTree(view: unknown) {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    vi.mocked(runesApi.champSelect).mockResolvedValue(view);
+    renderApp();
+    await screen.findByRole("radiogroup", { name: "룬 선택" });
+    return screen.findByRole("region", { name: "룬 구조" });
   }
 
-  it("연결 전에는 전적·룬이 흐리고 이유를 설명한다", () => {
-    renderApp();
-    for (const name of NEEDS_CONNECTION) {
-      const button = navButton(name);
-      expect(button).toHaveAttribute("data-needs-connection", "true");
-      expect(button).toHaveAccessibleDescription(HINT);
-      expect(button).not.toHaveAttribute("aria-disabled");
-      expect(button).toBeEnabled();
+  function cell(tree: HTMLElement, name: string) {
+    return within(tree).getByRole("listitem", { name });
+  }
+
+  const columns = (tree: HTMLElement) =>
+    within(tree)
+      .getAllByRole("group")
+      .map((column) => column.getAttribute("aria-label"));
+
+  it("적용된 카드의 구조를 주 룬·보조 룬·파편 3열로", async () => {
+    const tree = await runeTree({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
+    expect(columns(tree)).toEqual(["주 룬 · 지배", "보조 룬 · 마법", "파편"]);
+    expect(cell(tree, "감전")).toHaveAttribute("data-selected", "true");
+    expect(cell(tree, "어둠의 수확")).toHaveAttribute("data-selected", "false");
+    expect(cell(tree, "마나순환 팔찌")).toHaveAttribute("data-selected", "true");
+  });
+
+  it("보조·파편 열은 핵심 줄 자리를 비워 일반 줄이 주 룬과 가로로 맞는다", async () => {
+    const tree = await runeTree({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
+    const [primary, secondary, shards] = within(tree).getAllByRole("group");
+    // 열마다 머리 + 핵심 줄(또는 빈 자리) + 3줄
+    for (const column of [primary, secondary, shards]) {
+      expect((column as HTMLElement).children).toHaveLength(5);
     }
-    for (const name of ALWAYS) {
-      expect(navButton(name)).not.toHaveAttribute("data-needs-connection");
-      expect(navButton(name)).not.toHaveAccessibleDescription(HINT);
-    }
+    expect(within(secondary as HTMLElement).getByTestId("keystone-spacer")).toBeInTheDocument();
+    expect(within(shards as HTMLElement).getByTestId("keystone-spacer")).toBeInTheDocument();
   });
 
-  it("연결되면 원래대로", async () => {
-    vi.mocked(lcu.status).mockResolvedValue("connected");
-    renderApp();
-    await screen.findByText("Hide on bush");
-    for (const name of NEEDS_CONNECTION) {
-      expect(navButton(name)).not.toHaveAttribute("data-needs-connection");
-      expect(navButton(name)).not.toHaveAccessibleDescription(HINT);
-    }
+  it("룬 위에 이름 툴팁", async () => {
+    const tree = await runeTree({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
+    expect(within(cell(tree, "어둠의 수확")).getByRole("tooltip")).toHaveTextContent("어둠의 수확");
   });
 
-  it.each(NEEDS_CONNECTION)("연결 전 %s 화면은 롤을 켜라는 빈 상태", (name) => {
-    renderApp();
-    fireEvent.click(navButton(name));
-    expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveTextContent(NOT_CONNECTED);
-    expect(screen.getByRole("main")).not.toHaveTextContent("준비 중이에요");
+  it("다른 카드가 적용되면 구조도 그 카드로 바뀐다", async () => {
+    const tree = await runeTree({ ...ARI_CHAMP_SELECT, appliedIndex: 0 });
+    act(() => emitChampSelect({ ...ARI_CHAMP_SELECT, appliedIndex: 1 }));
+    await waitFor(() => expect(columns(tree)[0]).toBe("주 룬 · 마법"));
+    expect(cell(tree, "콩콩이 소환")).toHaveAttribute("data-selected", "true");
   });
 
-  it("연결 후 룬 화면은 원래 빈 상태", async () => {
-    vi.mocked(lcu.status).mockResolvedValue("connected");
-    renderApp();
-    await screen.findByText("Hide on bush");
-    fireEvent.click(navButton("룬"));
-    expect(
-      await screen.findByText("챔피언 선택이 시작되면 추천 룬이 여기 나와요"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("main")).not.toHaveTextContent(NOT_CONNECTED);
+  it("적용된 카드가 없으면 맨 앞 카드의 구조", async () => {
+    const tree = await runeTree(ARI_CHAMP_SELECT);
+    expect(columns(tree)[0]).toBe("주 룬 · 지배");
   });
+});
 
-  it("끊기면 그 화면에 머물며 빈 상태로 바뀐다", async () => {
+describe("요청 중 클릭 (커서 깜빡임 없이 중복만 막기)", () => {
+  it("룬 카드 적용 중에는 disabled 대신 aria-busy, 다시 눌러도 한 번만 요청", async () => {
+    vi.mocked(runesApi.apply).mockReturnValue(new Promise(() => {}));
     vi.mocked(lcu.status).mockResolvedValue("connected");
     vi.mocked(runesApi.champSelect).mockResolvedValue(ARI_CHAMP_SELECT);
     renderApp();
-    await screen.findByText("Hide on bush");
-    fireEvent.click(navButton("룬"));
-    await screen.findByRole("region", { name: "추천 룬 · 아리 미드" });
+    const group = await screen.findByRole("radiogroup", { name: "룬 선택" });
+    const aery = within(group).getByRole("radio", { name: /콩콩이 소환/ });
+    const electrocute = within(group).getByRole("radio", { name: /감전/ });
 
-    act(() => emitStatus("disconnected"));
-    expect(screen.getByRole("heading", { level: 1, name: "룬" })).toBeInTheDocument();
-    expect(navButton("룬")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("main")).toHaveTextContent(NOT_CONNECTED);
-    expect(screen.queryByRole("region", { name: /추천 룬/ })).not.toBeInTheDocument();
+    fireEvent.click(aery);
+    await waitFor(() => expect(aery).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(aery);
+    fireEvent.click(electrocute);
+
+    expect(runesApi.apply).toHaveBeenCalledTimes(1);
+    expect(aery).toBeEnabled();
+    expect(electrocute).toBeEnabled();
+    expect(electrocute).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  it("적용할 수 없는 룬만 진짜 비활성", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    vi.mocked(runesApi.champSelect).mockResolvedValue({
+      ...ARI_CHAMP_SELECT,
+      recommendations: [
+        { ...recommendation(0, [8112, "감전"], [8100, "지배"]), applicable: false },
+        recommendation(1, [8214, "콩콩이 소환"], [8200, "마법"]),
+      ],
+    });
+    renderApp();
+    const group = await screen.findByRole("radiogroup", { name: "룬 선택" });
+    expect(within(group).getByRole("radio", { name: /감전/ })).toBeDisabled();
+    expect(within(group).getByRole("radio", { name: /콩콩이 소환/ })).toBeEnabled();
+  });
+});
+
+describe("룬 화면 (챔피언 선택 밖)", () => {
+  it("빈 상태 안내, 프리셋 목록은 없다", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: "룬" }));
+    expect(
+      await screen.findByText("챔피언 선택이 시작되면 추천 룬이 여기 나와요"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "내 프리셋" })).not.toBeInTheDocument();
+  });
+});
+
+describe("점멸 위치", () => {
+  it("설정 화면에서 그대로·D·F 중 고른다 (기본 그대로)", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    const flash = screen.getByRole("radiogroup", { name: "점멸 위치" });
+    await waitFor(() =>
+      expect(within(flash).getByRole("radio", { name: "그대로" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      ),
+    );
+    fireEvent.click(within(flash).getByRole("radio", { name: "D" }));
+    await waitFor(() => expect(settingsApi.update).toHaveBeenCalledWith({ flashKey: "D" }));
   });
 });
