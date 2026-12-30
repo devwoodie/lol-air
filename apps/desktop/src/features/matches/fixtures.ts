@@ -4,6 +4,7 @@ import type { MatchDetail, MatchSummary } from "@lol-air/shared";
 export function match(overrides: Partial<MatchSummary> = {}): MatchSummary {
   return {
     gameId: 1,
+    matchId: null,
     createdAt: Date.UTC(2026, 11, 30, 9, 0, 0),
     durationSec: 1690,
     queueId: 420,

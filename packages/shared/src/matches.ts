@@ -8,6 +8,8 @@ export type MatchResult = z.infer<typeof MatchResultSchema>;
 /** 전적 목록 한 줄 (내 기록). get_recent_matches */
 export const MatchSummarySchema = z.object({
   gameId: z.number().int(),
+  /** 검색 전적(match-v5)의 matchId. 내 전적(LCU)은 null */
+  matchId: z.string().nullable(),
   /** 시작 시각 (ms) */
   createdAt: z.number(),
   durationSec: z.number().int().nonnegative(),

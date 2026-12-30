@@ -5,6 +5,7 @@ const item = { id: 6655, name: "루덴의 메아리", iconUrl: null };
 
 const summary = {
   gameId: 1,
+  matchId: null,
   createdAt: 1_767_000_000_000,
   durationSec: 1690,
   queueId: 420,

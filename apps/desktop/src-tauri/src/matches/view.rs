@@ -94,6 +94,8 @@ fn result_of(game: &RawGame, participant: &RawParticipant) -> MatchResult {
 #[serde(rename_all = "camelCase")]
 pub struct MatchSummary {
     pub game_id: i64,
+    /// 검색 전적(match-v5)의 matchId. 내 전적(LCU)은 None
+    pub match_id: Option<String>,
     /// 시작 시각 (ms)
     pub created_at: i64,
     pub duration_sec: i64,
@@ -124,6 +126,7 @@ pub fn build_summary(
     let stats = &me.stats;
     Some(MatchSummary {
         game_id: game.game_id,
+        match_id: None,
         created_at: game.game_creation,
         duration_sec: game.game_duration,
         queue_id: game.queue_id,

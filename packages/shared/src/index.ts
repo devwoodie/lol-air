@@ -6,3 +6,4 @@ export * from "./riot-id";
 export * from "./runes";
 export * from "./settings";
 export * from "./matches";
+export * from "./search";
