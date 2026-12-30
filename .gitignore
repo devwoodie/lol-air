@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-ssr/
+build/
+out/
+.next/
+target/
+*.tsbuildinfo
+next-env.d.ts
+
+# tauri
+apps/desktop/src-tauri/gen/schemas/
+
+# test
+coverage/
+playwright-report/
+test-results/
+
+# env (키는 커밋하지 않는다)
+.env*
+!.env.example
+
+# vercel
+.vercel/
+
+# logs
+*.log
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.local
+*.pem
