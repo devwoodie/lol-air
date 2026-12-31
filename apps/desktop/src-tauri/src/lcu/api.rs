@@ -3,9 +3,12 @@
 use super::client::LcuClient;
 use super::error::LcuError;
 use super::models::{RankedStats, Summoner, parse_ranked_stats, parse_summoner};
+use crate::matchmaking::ready_check::ReadyCheck;
 
 pub const CURRENT_SUMMONER_PATH: &str = "/lol-summoner/v1/current-summoner";
 pub const CURRENT_RANKED_STATS_PATH: &str = "/lol-ranked/v1/current-ranked-stats";
+pub const READY_CHECK_PATH: &str = "/lol-matchmaking/v1/ready-check";
+pub const ACCEPT_READY_CHECK_PATH: &str = "/lol-matchmaking/v1/ready-check/accept";
 
 pub async fn fetch_current_summoner(client: &LcuClient) -> Result<Summoner, LcuError> {
     let value = client.get_json(CURRENT_SUMMONER_PATH).await?;
@@ -15,6 +18,19 @@ pub async fn fetch_current_summoner(client: &LcuClient) -> Result<Summoner, LcuE
 pub async fn fetch_ranked_stats(client: &LcuClient) -> Result<RankedStats, LcuError> {
     let value = client.get_json(CURRENT_RANKED_STATS_PATH).await?;
     Ok(parse_ranked_stats(value)?)
+}
+
+/// 지금 수락 창. 없으면(404) None.
+pub async fn fetch_ready_check(client: &LcuClient) -> Result<Option<ReadyCheck>, LcuError> {
+    match client.get_json(READY_CHECK_PATH).await {
+        Ok(value) => Ok(ReadyCheck::from_value(&value)),
+        Err(LcuError::Status(404)) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+pub async fn accept_ready_check(client: &LcuClient) -> Result<(), LcuError> {
+    client.post_empty(ACCEPT_READY_CHECK_PATH).await
 }
 
 /// 클라이언트가 요청을 받을 준비가 됐는지. 막 켜졌을 때는 실패할 수 있다.

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import {
+  AUTO_ACCEPT_DELAY_SEC,
+  DEFAULT_SETTINGS,
+  ReadyCheckEventSchema,
+  SettingsSchema,
+} from "./settings";
+
+describe("설정 스키마", () => {
+  it("기본값: 자동 수락 꺼짐, 게임 잡힘 알림 켜짐", () => {
+    expect(SettingsSchema.parse(DEFAULT_SETTINGS)).toEqual({
+      autoAccept: { enabled: false },
+      matchFoundNotify: { enabled: true },
+    });
+  });
+
+  it("자동 수락은 3초 고정", () => {
+    expect(AUTO_ACCEPT_DELAY_SEC).toBe(3);
+  });
+
+  it("예전 delaySec 가 와도 버리고 읽는다", () => {
+    expect(
+      SettingsSchema.parse({
+        autoAccept: { enabled: true, delaySec: 2 },
+        matchFoundNotify: { enabled: false },
+      }),
+    ).toEqual({ autoAccept: { enabled: true }, matchFoundNotify: { enabled: false } });
+  });
+
+  it("수락 창 이벤트: 자동 수락 예정 시각은 있을 수도 없을 수도", () => {
+    expect(
+      ReadyCheckEventSchema.parse({ state: "InProgress", playerResponse: "None", autoAcceptAt: 1 }),
+    ).toEqual({ state: "InProgress", playerResponse: "None", autoAcceptAt: 1 });
+    expect(
+      ReadyCheckEventSchema.parse({ state: "InProgress", playerResponse: "Accepted" }).autoAcceptAt,
+    ).toBeUndefined();
+  });
+});

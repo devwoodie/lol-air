@@ -1,5 +1,7 @@
 interface ToggleRowProps {
   label: string;
+  /** 이름 옆 작은 보조 글자 (예: "3초 뒤") */
+  hint?: string;
   description?: string;
   checked?: boolean;
   /** 기능이 생기기 전까지는 비활성 */
@@ -10,6 +12,7 @@ interface ToggleRowProps {
 /** 이름 + 켜고 끄기 스위치 한 줄. 지금은 모두 비활성(흐림)으로 쓴다. */
 export function ToggleRow({
   label,
+  hint,
   description,
   checked = false,
   disabled = false,
@@ -18,7 +21,10 @@ export function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <div className="min-w-0">
-        <p className="text-xs text-air-text">{label}</p>
+        <p className="text-xs text-air-text">
+          {label}
+          {hint && <span className="ml-1.5 text-[11px] text-air-muted">{hint}</span>}
+        </p>
         {description && <p className="mt-0.5 text-[11px] text-air-faint">{description}</p>}
       </div>
       <button

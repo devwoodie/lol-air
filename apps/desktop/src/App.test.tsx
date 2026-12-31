@@ -3,7 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import App from "./App";
 import { useConnectionStore } from "./features/connection/store";
 import { useNavigationStore } from "./features/navigation/store";
-import { appVersion, lcu, onLcuEvent, onLcuStatus } from "./lib/tauri";
+import { DEFAULT_SETTINGS } from "@lol-air/shared";
+import {
+  appVersion,
+  lcu,
+  onLcuEvent,
+  onLcuStatus,
+  onSettingsChanged,
+  settingsApi,
+} from "./lib/tauri";
 
 vi.mock("./lib/tauri", () => ({
   lcu: {
@@ -14,6 +22,9 @@ vi.mock("./lib/tauri", () => ({
   onLcuStatus: vi.fn(),
   onLcuEvent: vi.fn(),
   appVersion: vi.fn(),
+  settingsApi: { get: vi.fn(), update: vi.fn() },
+  onSettingsChanged: vi.fn(),
+  onReadyCheck: vi.fn(() => () => {}),
 }));
 
 const SUMMONER = {
@@ -31,6 +42,7 @@ const RANKED = {
 
 let emitStatus: (payload: unknown) => void = () => {};
 let emitEvent: (payload: unknown) => void = () => {};
+let emitSettings: (payload: unknown) => void = () => {};
 
 function renderApp() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,6 +57,15 @@ beforeEach(() => {
   useConnectionStore.getState().reset();
   useNavigationStore.getState().reset();
   vi.mocked(appVersion).mockResolvedValue("0.1.0");
+  vi.mocked(settingsApi.get).mockResolvedValue(DEFAULT_SETTINGS);
+  vi.mocked(settingsApi.update).mockImplementation(async (patch) => ({
+    autoAccept: { ...DEFAULT_SETTINGS.autoAccept, ...patch.autoAccept },
+    matchFoundNotify: { ...DEFAULT_SETTINGS.matchFoundNotify, ...patch.matchFoundNotify },
+  }));
+  vi.mocked(onSettingsChanged).mockImplementation((handler) => {
+    emitSettings = handler;
+    return () => {};
+  });
   vi.mocked(lcu.status).mockResolvedValue("waiting");
   vi.mocked(lcu.currentSummoner).mockResolvedValue(SUMMONER);
   vi.mocked(lcu.rankedStats).mockResolvedValue(RANKED);
@@ -202,10 +223,10 @@ describe("홈", () => {
     expect(screen.getByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
 
     const quick = screen.getByRole("region", { name: "빠른 설정" });
-    expect(quick).toHaveTextContent("준비 중이에요");
-    for (const name of ["자동 수락", "룬 자동 적용", "게임 잡힘 알림"]) {
-      expect(within(quick).getByRole("switch", { name })).toBeDisabled();
-    }
+    const toggle = await within(quick).findByRole("switch", { name: "자동 수락" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(within(quick).getByRole("switch", { name: "게임 잡힘 알림" })).toBeEnabled();
+    expect(within(quick).getByRole("switch", { name: "룬 자동 적용" })).toBeDisabled();
     expect(screen.getByRole("region", { name: "최근 전적" })).toHaveTextContent("준비 중이에요");
   });
 });
@@ -230,10 +251,17 @@ describe("설정", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
   }
 
-  it("기능 토글은 아직 비활성", () => {
+  it("자동 수락·게임 잡힘 알림은 동작하고 룬·스펠은 아직 비활성", async () => {
     openSettings();
     const features = screen.getByRole("region", { name: "기능" });
-    for (const name of ["자동 수락", "룬 자동 적용", "스펠 자동 적용", "알림"]) {
+    const toggle = await within(features).findByRole("switch", { name: "자동 수락" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(within(features).getByRole("switch", { name: "게임 잡힘 알림" })).toBeEnabled();
+    expect(features).toHaveTextContent(
+      "게임이 잡히면 3초 뒤 자동으로 수락해요. 그 전에 직접 수락하거나 거절하면 그대로 둬요.",
+    );
+    expect(within(features).getByText("3초 뒤")).toBeInTheDocument();
+    for (const name of ["룬 자동 적용", "스펠 자동 적용"]) {
       expect(within(features).getByRole("switch", { name })).toBeDisabled();
     }
   });
@@ -244,5 +272,74 @@ describe("설정", () => {
     expect(await within(about).findByText("0.1.0")).toBeInTheDocument();
     expect(about).toHaveTextContent(KO_TEXT);
     expect(about).toHaveTextContent(EN_TEXT);
+  });
+});
+
+describe("매칭 설정", () => {
+  async function quickSettings() {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    const quick = await screen.findByRole("region", { name: "빠른 설정" });
+    const toggle = await within(quick).findByRole("switch", { name: "자동 수락" });
+    // 설정을 받기 전에는 비활성
+    await waitFor(() => expect(toggle).toBeEnabled());
+    return quick;
+  }
+
+  it("저장된 설정을 보여 주고, 자동 수락은 3초 뒤라고 작게 알린다", async () => {
+    const quick = await quickSettings();
+    expect(within(quick).getByRole("switch", { name: "자동 수락" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    expect(within(quick).getByRole("switch", { name: "게임 잡힘 알림" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(within(quick).getByText("3초 뒤")).toBeInTheDocument();
+    expect(within(quick).queryByRole("radiogroup")).not.toBeInTheDocument();
+  });
+
+  it("자동 수락을 켜면 update_settings 를 부른다", async () => {
+    const quick = await quickSettings();
+    fireEvent.click(within(quick).getByRole("switch", { name: "자동 수락" }));
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith({ autoAccept: { enabled: true } }),
+    );
+    await waitFor(() =>
+      expect(within(quick).getByRole("switch", { name: "자동 수락" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      ),
+    );
+  });
+
+  it("게임 잡힘 알림을 끈다", async () => {
+    const quick = await quickSettings();
+    fireEvent.click(within(quick).getByRole("switch", { name: "게임 잡힘 알림" }));
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith({ matchFoundNotify: { enabled: false } }),
+    );
+  });
+
+  it("settings://changed 가 오면 화면이 따라 바뀐다", async () => {
+    const quick = await quickSettings();
+    act(() =>
+      emitSettings({
+        autoAccept: { enabled: true },
+        matchFoundNotify: { enabled: false },
+      }),
+    );
+    // 쿼리 갱신은 다음 틱에 화면에 반영된다
+    await waitFor(() =>
+      expect(within(quick).getByRole("switch", { name: "자동 수락" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      ),
+    );
+    expect(within(quick).getByRole("switch", { name: "게임 잡힘 알림" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
   });
 });

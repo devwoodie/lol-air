@@ -1,0 +1,44 @@
+import { ReadyCheckEventSchema } from "@lol-air/shared";
+import { useEffect } from "react";
+import { onReadyCheck } from "../../lib/tauri";
+import { useReadyCheckStore } from "./store";
+
+/** 수락·거절 표시가 남아 있는 시간 */
+export const RESULT_VISIBLE_MS = 4_000;
+
+/**
+ * matchmaking://ready-check 를 한 줄 상태로 바꾼다. 앱에서 한 번만 쓴다(다른 화면에 있어도 받도록).
+ * 수락·거절은 잠시 보인 뒤 사라지고, 응답 없이 끝난 수락 창은 바로 사라진다.
+ */
+export function useReadyCheckSync() {
+  useEffect(() => {
+    const { show, clear } = useReadyCheckStore.getState();
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopHideTimer = () => clearTimeout(hideTimer);
+
+    const unsubscribe = onReadyCheck((payload) => {
+      const parsed = ReadyCheckEventSchema.safeParse(payload);
+      if (!parsed.success) return;
+      const { state, playerResponse, autoAcceptAt } = parsed.data;
+
+      if (playerResponse === "Accepted" || playerResponse === "Declined") {
+        show({ kind: playerResponse === "Accepted" ? "accepted" : "declined" });
+        stopHideTimer();
+        hideTimer = setTimeout(clear, RESULT_VISIBLE_MS);
+        return;
+      }
+      if (state === "InProgress") {
+        stopHideTimer();
+        show({ kind: "found", autoAcceptAt });
+        return;
+      }
+      // 수락 창이 끝남: 결과 표시는 타이머가 지우고, 찾음 표시는 바로 지운다
+      if (useReadyCheckStore.getState().banner?.kind === "found") clear();
+    });
+
+    return () => {
+      unsubscribe();
+      stopHideTimer();
+    };
+  }, []);
+}

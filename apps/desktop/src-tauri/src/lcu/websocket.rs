@@ -1,4 +1,4 @@
-//! LCU 웹소켓 구독. 필요한 이벤트만 `lcu://event` 로 화면에 보낸다.
+//! LCU 웹소켓 구독. 필요한 이벤트만 `lcu://event` 로 화면에 보내고, 수락 창은 매칭 처리로 넘긴다.
 
 use futures_util::{SinkExt, StreamExt};
 use tauri::{AppHandle, Emitter};
@@ -9,7 +9,8 @@ use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 
 use super::client::basic_auth_value;
 use super::credentials::Credentials;
-use super::events::{SUBSCRIBE_MESSAGE, parse_event_message};
+use super::events::{READY_CHECK_URI, SUBSCRIBE_MESSAGE, parse_event_message};
+use crate::matchmaking::handler::MatchmakingHandler;
 
 pub const LCU_EVENT: &str = "lcu://event";
 
@@ -33,10 +34,18 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
     let (mut sink, mut source) = stream.split();
     sink.send(Message::text(SUBSCRIBE_MESSAGE)).await?;
 
+    let mut matchmaking = MatchmakingHandler::default();
     while let Some(message) = source.next().await {
-        if let Message::Text(text) = message?
-            && let Some(event) = parse_event_message(&text)
-        {
+        let Message::Text(text) = message? else {
+            continue;
+        };
+        let Some(event) = parse_event_message(&text) else {
+            continue;
+        };
+        if event.uri == READY_CHECK_URI {
+            // 수락 창은 매초 갱신되므로 화면에는 matchmaking://ready-check 로 바뀐 것만 보낸다
+            matchmaking.handle(&app, &event).await;
+        } else {
             app.emit(LCU_EVENT, event)?;
         }
     }

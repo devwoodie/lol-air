@@ -67,6 +67,16 @@ impl LcuClient {
         &self.credentials
     }
 
+    /// 본문 없는 POST (예: 매칭 수락)
+    pub async fn post_empty(&self, path: &str) -> Result<(), LcuError> {
+        self.http
+            .post(format!("{}{path}", self.base_url))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
     pub async fn get_json(&self, path: &str) -> Result<Value, LcuError> {
         let response = self
             .http

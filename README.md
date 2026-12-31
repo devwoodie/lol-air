@@ -77,10 +77,14 @@ mock 은 `127.0.0.1` 빈 포트에 HTTPS·웹소켓 서버를 열고, OS 임시 
 | `l` | 솔랭 패배 (-16 LP, 0 아래면 강등)                                              |
 | `u` | 솔랭 배치 전 토글                                                              |
 | `i` | 프로필 아이콘 바꾸기                                                           |
+| `r` | 게임 잡힘 (수락 창 열기, 10초 안에 수락하지 않으면 만료)                       |
+| `x` | 클라이언트에서 직접 거절한 것처럼 하기                                         |
 | `d` | 연결 끊기 / 다시 켜기 (서버를 닫고 lockfile 삭제 ↔ 새 포트·토큰으로 다시 열기) |
 | `q` | 종료 (Ctrl+C 도 같음, lockfile 삭제)                                           |
 
-Rust TLS 클라이언트로 직접 붙어 보려면 mock 을 켠 채 `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored`.
+자동 수락 확인: 앱 홈의 빠른 설정에서 자동 수락을 켜고 mock 에서 `r` 을 누르면, 3초 뒤 mock 에 "앱이 수락(POST accept)" 이 찍히고 홈 상단에 "수락했어요" 가 보인다. 자동 수락을 끄고 `r` → `x` 로 직접 거절도 확인할 수 있다.
+
+Rust TLS 클라이언트로 직접 붙어 보려면 mock 을 켜고 `r` 로 수락 창을 연 채 `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored`.
 
 웹 API 를 개발할 때는 `apps/web/.env.example` 을 `apps/web/.env.local` 로 복사하고 Riot 개발용 키를 넣습니다. 키는 절대 커밋하지 않습니다.
 

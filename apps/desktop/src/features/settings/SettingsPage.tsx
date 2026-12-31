@@ -4,6 +4,7 @@ import { Disclaimer } from "../../components/Disclaimer";
 import { PageLayout } from "../../components/PageLayout";
 import { ToggleRow } from "../../components/ToggleRow";
 import { appVersion } from "../../lib/tauri";
+import { MatchSettingsRows } from "./MatchSettingsRows";
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -31,10 +32,9 @@ export function SettingsPage() {
     <PageLayout title="설정">
       <div className="flex max-w-xl flex-col gap-5">
         <SettingsSection title="기능">
-          <ToggleRow label="자동 수락" description="매칭이 잡히면 자동으로 수락" disabled />
-          <ToggleRow label="룬 자동 적용" description="챔피언을 고르면 추천 룬 적용" disabled />
-          <ToggleRow label="스펠 자동 적용" description="챔피언별 스펠 프리셋 적용" disabled />
-          <ToggleRow label="알림" description="게임이 잡히면 소리와 알림" disabled />
+          <MatchSettingsRows detailed />
+          <ToggleRow label="룬 자동 적용" description="준비 중이에요" disabled />
+          <ToggleRow label="스펠 자동 적용" description="준비 중이에요" disabled />
         </SettingsSection>
         <SettingsSection title="정보">
           <div className="flex items-center justify-between py-2">

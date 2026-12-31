@@ -1,6 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { SettingsPatch } from "@lol-air/shared";
 
 /**
  * Tauri 명령·이벤트 얇은 래퍼. 테스트에서는 이 모듈을 모킹한다.
@@ -14,6 +15,14 @@ export const lcu = {
   status: () => invoke<unknown>("lcu_status"),
   currentSummoner: () => invoke<unknown>("get_current_summoner"),
   rankedStats: () => invoke<unknown>("get_ranked_stats"),
+};
+
+export const SETTINGS_CHANGED_EVENT = "settings://changed";
+export const READY_CHECK_EVENT = "matchmaking://ready-check";
+
+export const settingsApi = {
+  get: () => invoke<unknown>("get_settings"),
+  update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
 };
 
 /** 앱 버전 (tauri.conf.json 의 version) */
@@ -47,4 +56,12 @@ export function onLcuStatus(handler: (payload: unknown) => void): Unsubscribe {
 
 export function onLcuEvent(handler: (payload: unknown) => void): Unsubscribe {
   return subscribe(LCU_EVENT, handler);
+}
+
+export function onSettingsChanged(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(SETTINGS_CHANGED_EVENT, handler);
+}
+
+export function onReadyCheck(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(READY_CHECK_EVENT, handler);
 }

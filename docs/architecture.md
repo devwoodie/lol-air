@@ -45,21 +45,41 @@ React 화면 ──invoke/event──▶ Rust ──HTTPS(127.0.0.1, 자체 서�
 
 Tauri 이벤트·명령
 
-| 이름                   | 종류   | 내용                                                                                                |
-| ---------------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `lcu://status`         | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                         |
-| `lcu://event`          | 이벤트 | `{ uri, eventType, data }`. 1단계는 소환사·랭크 URI 만 전달                                         |
-| `lcu_status`           | 명령   | 지금 상태                                                                                           |
-| `get_current_summoner` | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                        |
-| `get_ranked_stats`     | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null) |
+| 이름                               | 종류   | 내용                                                                                                        |
+| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `lcu://status`                     | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                                 |
+| `lcu://event`                      | 이벤트 | `{ uri, eventType, data }`. 소환사·랭크·게임 단계(gameflow-phase) URI. 수락 창은 아래 매칭 이벤트로         |
+| `lcu_status`                       | 명령   | 지금 상태                                                                                                   |
+| `get_current_summoner`             | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                                |
+| `get_ranked_stats`                 | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null)         |
+| `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)     |
+| `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                     |
+| `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? } }`, 모르는 필드는 거부) |
 
 쓰는 LCU 엔드포인트 (공식 문서가 없어 **실제 클라이언트로 확인 필요**)
 
-| 엔드포인트                                | 쓰는 필드                                                                               |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- |
-| `GET /lol-summoner/v1/current-summoner`   | gameName, tagLine, profileIconId, summonerLevel, puuid                                  |
-| `GET /lol-ranked/v1/current-ranked-stats` | queueMap.RANKED_SOLO_5x5 / RANKED_FLEX_SR 의 tier, division, leaguePoints, wins, losses |
-| 웹소켓 `OnJsonApiEvent` (위 두 URI)       | 값이 바뀌면 화면이 다시 불러온다                                                        |
+| 엔드포인트                                    | 쓰는 필드                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /lol-summoner/v1/current-summoner`       | gameName, tagLine, profileIconId, summonerLevel, puuid                                                 |
+| `GET /lol-ranked/v1/current-ranked-stats`     | queueMap.RANKED_SOLO_5x5 / RANKED_FLEX_SR 의 tier, division, leaguePoints, wins, losses                |
+| `GET /lol-matchmaking/v1/ready-check`         | state(InProgress·EveryoneReady·Invalid…), playerResponse(None·Accepted·Declined). 수락 창이 없으면 404 |
+| `POST /lol-matchmaking/v1/ready-check/accept` | 매칭 수락 (본문 없음)                                                                                  |
+| `GET /lol-gameflow/v1/gameflow-phase`         | 게임 단계 문자열 (지금은 이벤트만 전달)                                                                |
+| 웹소켓 `OnJsonApiEvent` (위 URI)              | 값이 바뀌면 화면이 다시 불러온다                                                                       |
+
+#### 자동 수락·게임 잡힘 알림 (`src-tauri/src/matchmaking`, `src/settings`)
+
+창이 숨겨져 있어도 동작하도록 Rust 백엔드가 처리한다.
+
+1. 웹소켓 ready-check 이벤트에서 `state == "InProgress"` 이고 `playerResponse == "None"` 이면 "게임 잡힘". 같은 수락 창은 한 번만 처리하고, 수락 창이 끝나면(InProgress 가 아니거나 없어짐) 다음 게임을 다시 받는다.
+2. 게임 잡힘 알림이 켜져 있으면 데스크톱 알림 "게임을 찾았어요"(본문: 3초 뒤 자동으로 수락 / 클라이언트에서 수락) + OS 기본 알림음.
+3. 자동 수락이 켜져 있으면 3초(고정, `AUTO_ACCEPT_DELAY`) 뒤 ready-check 를 다시 GET 해서 아직 InProgress·None 일 때만 accept POST. 그 사이 사용자가 직접 수락·거절했으면 아무것도 하지 않는다.
+4. 화면에는 바뀐 상태만 `matchmaking://ready-check` 로 보낸다(홈 상단 한 줄).
+
+설정은 tauri-plugin-store 의 `settings.json` 하나에 저장하고 Rust 가 주인이다. 기본값: 자동 수락 꺼짐, 게임 잡힘 알림 켜짐. 저장값이 틀리면 기본값을 쓰고, 모르는 필드(예전 `delaySec` 등)는 무시하고 읽는다.
+알림·설정 저장은 Rust 에서만 쓰므로 웹뷰 capabilities 에 플러그인 권한을 따로 열지 않았다.
+
+**실제 클라이언트로 확인 필요**: ready-check 필드와 상태 이름, 404 동작, accept 응답 코드, 알림음 이름(macOS `NSUserNotificationDefaultSoundName`, Windows `Default`)과 개발 빌드에서 알림이 뜨는지.
 
 #### 이미지
 

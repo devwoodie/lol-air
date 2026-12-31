@@ -8,6 +8,8 @@ import { useNavigationStore, type Page } from "./features/navigation/store";
 import { RunesPage } from "./features/runes/RunesPage";
 import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { useReadyCheckSync } from "./features/matchmaking/useReadyCheckSync";
+import { useSettingsSync } from "./features/settings/useSettings";
 import { useLcuQuerySync } from "./features/summoner/queries";
 
 const PAGES: Record<Page, ComponentType> = {
@@ -21,6 +23,8 @@ const PAGES: Record<Page, ComponentType> = {
 function App() {
   useConnectionSync();
   useLcuQuerySync();
+  useSettingsSync();
+  useReadyCheckSync();
   const page = useNavigationStore((state) => state.page);
   const CurrentPage = PAGES[page];
 

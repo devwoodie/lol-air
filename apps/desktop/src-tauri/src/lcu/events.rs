@@ -6,11 +6,16 @@ use serde_json::Value;
 /// 구독 메시지 (WAMP SUBSCRIBE)
 pub const SUBSCRIBE_MESSAGE: &str = r#"[5, "OnJsonApiEvent"]"#;
 
-/// 1단계에서 화면에 넘기는 URI. 다음 단계에서 늘린다.
-const FORWARDED_URI_PREFIXES: [&str; 2] = [
+/// 처리하는 URI. 필요한 기능이 생기면 늘린다.
+const FORWARDED_URI_PREFIXES: [&str; 4] = [
     "/lol-summoner/v1/current-summoner",
     "/lol-ranked/v1/current-ranked-stats",
+    READY_CHECK_URI,
+    "/lol-gameflow/v1/gameflow-phase",
 ];
+
+/// 매칭 수락 창. 백엔드(자동 수락·알림)가 처리한다.
+pub const READY_CHECK_URI: &str = "/lol-matchmaking/v1/ready-check";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,8 +80,20 @@ mod tests {
 
     #[test]
     fn 다른_uri_는_버린다() {
-        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-gameflow/v1/gameflow-phase","eventType":"Update","data":"Lobby"}]"#;
+        let text =
+            r#"[8,"OnJsonApiEvent",{"uri":"/lol-chat/v1/me","eventType":"Update","data":{}}]"#;
         assert_eq!(parse_event_message(text), None);
+    }
+
+    #[test]
+    fn 수락_창과_게임_단계_이벤트를_고른다() {
+        let ready = r#"[8,"OnJsonApiEvent",{"uri":"/lol-matchmaking/v1/ready-check","eventType":"Update","data":{"state":"InProgress","playerResponse":"None"}}]"#;
+        assert_eq!(parse_event_message(ready).unwrap().uri, READY_CHECK_URI);
+        let phase = r#"[8,"OnJsonApiEvent",{"uri":"/lol-gameflow/v1/gameflow-phase","eventType":"Update","data":"ReadyCheck"}]"#;
+        assert_eq!(
+            parse_event_message(phase).unwrap().data,
+            json!("ReadyCheck")
+        );
     }
 
     #[test]

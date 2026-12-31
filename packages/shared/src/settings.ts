@@ -1,0 +1,43 @@
+import { z } from "zod";
+
+/**
+ * 앱 설정. 주인은 데스크톱 앱 Rust 층(src-tauri/src/settings)이고,
+ * 화면은 get_settings / update_settings 명령과 settings://changed 이벤트로 받는다.
+ */
+
+/** 자동 수락까지 기다리는 시간(초). 고정값이며 Rust 의 AUTO_ACCEPT_DELAY 와 같다. */
+export const AUTO_ACCEPT_DELAY_SEC = 3;
+
+/** 모르는 필드(예전 delaySec 등)는 버리고 읽는다. */
+export const SettingsSchema = z.object({
+  autoAccept: z.object({
+    enabled: z.boolean(),
+  }),
+  matchFoundNotify: z.object({
+    enabled: z.boolean(),
+  }),
+});
+export type Settings = z.infer<typeof SettingsSchema>;
+
+/** 부분 갱신 (빠진 값은 그대로) */
+export interface SettingsPatch {
+  autoAccept?: Partial<Settings["autoAccept"]>;
+  matchFoundNotify?: Partial<Settings["matchFoundNotify"]>;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  autoAccept: { enabled: false },
+  matchFoundNotify: { enabled: true },
+};
+
+/**
+ * matchmaking://ready-check. state·playerResponse 는 LCU 값 그대로
+ * (InProgress·EveryoneReady·Invalid… / None·Accepted·Declined, 확인 필요). 수락 창이 없어지면 "None".
+ */
+export const ReadyCheckEventSchema = z.object({
+  state: z.string(),
+  playerResponse: z.string(),
+  /** 자동 수락 예정 시각(유닉스 ms) */
+  autoAcceptAt: z.number().optional(),
+});
+export type ReadyCheckEvent = z.infer<typeof ReadyCheckEventSchema>;

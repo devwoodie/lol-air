@@ -6,6 +6,9 @@ import { WebSocketServer } from "ws";
 
 export const SUMMONER_PATH = "/lol-summoner/v1/current-summoner";
 export const RANKED_PATH = "/lol-ranked/v1/current-ranked-stats";
+export const READY_CHECK_PATH = "/lol-matchmaking/v1/ready-check";
+export const ACCEPT_PATH = "/lol-matchmaking/v1/ready-check/accept";
+export const GAMEFLOW_PHASE_PATH = "/lol-gameflow/v1/gameflow-phase";
 
 async function createCertificate() {
   const pems = await generate([{ name: "commonName", value: "127.0.0.1" }], {
@@ -23,13 +26,18 @@ function isAuthorized(header, token) {
 }
 
 function sendJson(response, status, body) {
+  if (body === undefined) {
+    response.writeHead(status);
+    response.end();
+    return;
+  }
   response.writeHead(status, { "content-type": "application/json" });
-  response.end(body === undefined ? "" : JSON.stringify(body));
+  response.end(JSON.stringify(body));
 }
 
 /**
- * routes: { [path]: () => body }. 열린 서버의 { port, token, publish, close } 를 돌려준다.
- * publish(uri, data) 는 구독한 웹소켓에 [8, "OnJsonApiEvent", {...}] 를 보낸다.
+ * routes: { ["GET /path"]: () => ({ status, body }) }. 열린 서버의 { port, token, publish, close } 를 돌려준다.
+ * publish(uri, data, eventType) 는 구독한 웹소켓에 [8, "OnJsonApiEvent", {...}] 를 보낸다.
  */
 export async function openServer(routes) {
   const token = randomBytes(16).toString("base64url");
@@ -38,12 +46,13 @@ export async function openServer(routes) {
       sendJson(response, 401, { message: "unauthorized" });
       return;
     }
-    const route = request.method === "GET" ? routes[request.url ?? ""] : undefined;
+    const route = routes[`${request.method} ${request.url ?? ""}`];
     if (!route) {
       sendJson(response, 404, { message: "not found" });
       return;
     }
-    sendJson(response, 200, route());
+    const { status, body } = route();
+    sendJson(response, status, body);
   });
 
   const sockets = new WebSocketServer({ noServer: true });
@@ -74,8 +83,8 @@ export async function openServer(routes) {
   return {
     port: server.address().port,
     token,
-    publish(uri, data) {
-      const message = JSON.stringify([8, "OnJsonApiEvent", { uri, eventType: "Update", data }]);
+    publish(uri, data, eventType = "Update") {
+      const message = JSON.stringify([8, "OnJsonApiEvent", { uri, eventType, data }]);
       subscribers.forEach((client) => client.send(message));
     },
     async close() {

@@ -35,6 +35,8 @@ export function initialState() {
     /** 배치 전 토글로 숨겨 둔 솔랭 */
     savedSolo: null,
     flex: UNRANKED,
+    /** 매칭 수락 창. 없으면 null (GET 은 404) */
+    readyCheck: null,
   };
 }
 
@@ -107,4 +109,48 @@ export function describeRank(rank) {
   if (isUnranked(rank)) return `배치 전 (${rank.wins}승 ${rank.losses}패)`;
   const division = APEX.has(rank.tier) ? "" : ` ${rank.division}`;
   return `${rank.tier}${division} ${rank.leaguePoints}LP ${rank.wins}승 ${rank.losses}패`;
+}
+
+// ── 매칭 수락 창 (실제 LCU 의 상태 이름은 확인 필요) ──
+
+export function startReadyCheck(state) {
+  return {
+    ...state,
+    readyCheck: { state: "InProgress", playerResponse: "None", timer: 0, declinerIds: [] },
+  };
+}
+
+export function isReadyCheckPending(state) {
+  return state.readyCheck?.state === "InProgress" && state.readyCheck.playerResponse === "None";
+}
+
+function respond(state, playerResponse) {
+  return { ...state, readyCheck: { ...state.readyCheck, playerResponse } };
+}
+
+export const acceptReadyCheck = (state) => respond(state, "Accepted");
+export const declineReadyCheck = (state) => respond(state, "Declined");
+
+export function everyoneReady(state) {
+  return { ...state, readyCheck: { ...state.readyCheck, state: "EveryoneReady" } };
+}
+
+/** 10초 안에 응답이 없어 수락 창이 끝남 */
+export function expireReadyCheck(state) {
+  return { ...state, readyCheck: { ...state.readyCheck, state: "Invalid" } };
+}
+
+export function clearReadyCheck(state) {
+  return { ...state, readyCheck: null };
+}
+
+/** GET /lol-gameflow/v1/gameflow-phase */
+export function gameflowPhase(state) {
+  if (!state.readyCheck) return "None";
+  return state.readyCheck.state === "EveryoneReady" ? "ChampSelect" : "ReadyCheck";
+}
+
+export function describeReadyCheck(state) {
+  if (!state.readyCheck) return "수락 창 없음";
+  return `수락 창 ${state.readyCheck.state} / 내 응답 ${state.readyCheck.playerResponse}`;
 }
