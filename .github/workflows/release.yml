@@ -1,0 +1,77 @@
+# 출시: v* 태그를 push 하면 Mac(유니버설 .dmg + 업데이트용 .app.tar.gz)·Windows(NSIS .exe)를 빌드해
+# GitHub Releases 에 "드래프트"로 올린다. 사람이 확인하고 공개해야 latest.json(자동 업데이트)이 퍼진다.
+# 비밀값은 GitHub Secrets 로만 받고 출력하지 않는다. Riot 키는 필요 없다(검색 서버는 Vercel).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: --target universal-apple-darwin
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - platform: windows-latest
+            args: ""
+            rust-targets: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 업데이트 서명 (공개 키는 tauri.conf.json, 비공개 키는 Secrets 에만)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Riot 정식 키 승인 전이라 배포 앱에서는 소환사 검색을 끈다
+          VITE_SEARCH_ENABLED: "false"
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+          # 태그 push 면 그 태그, 손으로 돌리면 앱 버전으로 v__VERSION__
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v__VERSION__' }}
+          releaseName: LOL.AIR v__VERSION__
+          releaseBody: |
+            가볍게 켜 두는 롤 보조 프로그램 LOL.AIR v__VERSION__
+
+            ## 설치
+            - Mac: `LOL.AIR_*_universal.dmg` 를 열어 LOL.AIR 를 응용 프로그램 폴더로 옮깁니다.
+            - Windows: `LOL.AIR_*_x64-setup.exe` 를 실행합니다.
+
+            ## 처음 열 때 경고
+            코드 서명 인증서가 없어 처음 한 번 경고가 뜹니다. 안내: https://lol-air.devwoodie.com (설치 안내 자리)
+            - Mac: 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"
+            - Windows: "Windows의 PC 보호" 창에서 "추가 정보" → "실행"
+
+            LOL.AIR isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true

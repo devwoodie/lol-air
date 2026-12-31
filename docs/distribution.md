@@ -2,14 +2,35 @@
 
 ## 빌드
 
-GitHub Actions + [tauri-action](https://github.com/tauri-apps/tauri-action)
+GitHub Actions + [tauri-action](https://github.com/tauri-apps/tauri-action) (`.github/workflows/`)
 
-1. 버전 태그(`v*`) 푸시
-2. Mac(유니버설: Apple Silicon + Intel)·Windows 설치 파일 빌드
-3. GitHub Releases 에 올림
-4. updater 용 `latest.json` 생성
+| 워크플로      | 언제                              | 하는 일                                                                                                                                                                    |
+| ------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`      | main push, PR                     | typecheck·lint·test·스크립트 테스트·prettier·cargo fmt·clippy·cargo test (Ubuntu, 네트워크가 필요한 `#[ignore]` 테스트는 안 돌림)                                          |
+| `release.yml` | `v*` 태그 push (또는 손으로 실행) | Mac 유니버설(.dmg + 업데이트용 .app.tar.gz)·Windows NSIS(.exe) 빌드 → Releases **드래프트** + `latest.json`. 배포 앱은 `VITE_SEARCH_ENABLED=false`(정식 키 전이라 검색 끔) |
 
-Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 쓴다. 공개 레포라 무료.
+Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 쓴다. 공개 레포라 무료. 묶음 종류는 플랫폼별 설정 파일로 나눈다: `tauri.macos.conf.json`(app·dmg, 애드혹 서명 `signingIdentity: "-"`), `tauri.windows.conf.json`(nsis, msi 는 뺌 — 업데이트는 NSIS 기준).
+
+## 출시 절차
+
+1. `pnpm version:bump X.Y.Z` — apps/desktop/package.json · tauri.conf.json · Cargo.toml · Cargo.lock 의 버전을 한 번에 바꾼다(형식 검사, git 명령은 실행하지 않음)
+2. 바뀐 파일 커밋
+3. `git tag vX.Y.Z`
+4. `git push --follow-tags` (태그 포함)
+5. Actions 의 Release 가 끝나면 GitHub Releases 의 드래프트를 확인하고 **공개(Publish)**
+
+`/releases/latest/download/latest.json` 은 공개된(드래프트·프리릴리스가 아닌) 최신 릴리스에서만 받아진다. **드래프트를 공개해야 자동 업데이트가 퍼진다.** 첫 출시는 0.1.0.
+
+### Secrets 넣기 (처음 한 번)
+
+값을 화면·셸 기록에 남기지 않도록 파일에서 바로 넣는다.
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/lol-air.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 입력 (붙여 넣기)
+```
+
+워크플로는 이 값을 환경 변수로만 넘기고 출력하지 않는다(GitHub 도 로그에서 가린다). Riot 키는 빌드에 필요 없다(검색 서버는 Vercel 환경 변수).
 
 ## 배포 경로
 
@@ -36,7 +57,12 @@ Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 �
 
 ## 첫 실행 경고 안내
 
-OS 코드 서명이 없어서 처음 한 번 경고가 뜬다. 소개 페이지에 그림으로 안내한다.
+OS 코드 서명이 없어서 처음 한 번 경고가 뜬다. 소개 페이지에 그림으로 안내한다(릴리스 본문에도 짧게).
+
+- Mac: 공증이 없어 "확인되지 않은 개발자" 경고 → 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기". 내려받은 미서명 앱이 "손상됨"으로 막히지 않도록 애드혹 서명(`signingIdentity: "-"`)을 한다.
+- Windows: SmartScreen "Windows의 PC 보호" → "추가 정보" → "실행".
+
+Homebrew tap·winget 등록은 첫 출시 뒤에 한다.
 
 | OS             | 경고                   | 여는 방법                                         |
 | -------------- | ---------------------- | ------------------------------------------------- |

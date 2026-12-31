@@ -16,7 +16,9 @@
     "format:check": "prettier --check .",
     "logo": "node scripts/build-logo.mjs",
     "mock:lcu": "node scripts/mock-lcu/index.mjs",
-    "mock:riot": "node scripts/mock-riot/index.mjs"
+    "mock:riot": "node scripts/mock-riot/index.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\""
   },
   "devDependencies": {
     "@fontsource/exo-2": "^5.3.1",

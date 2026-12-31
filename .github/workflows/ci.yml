@@ -1,0 +1,81 @@
+# 검사: main 에 push 하거나 PR 을 열면 타입·린트·테스트·서식·Rust 검사를 돌린다.
+# 네트워크가 필요한 Rust 테스트(#[ignore])는 cargo test 기본값대로 돌리지 않는다.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tauri 2 빌드에 필요한 시스템 패키지
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      # 버전은 package.json 의 packageManager 를 따른다
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 타입 검사
+        run: pnpm typecheck
+
+      - name: 린트
+        run: pnpm lint
+
+      - name: 테스트
+        run: pnpm test
+
+      - name: 스크립트 테스트
+        run: pnpm test:scripts
+
+      - name: 서식 (prettier)
+        run: pnpm format:check
+
+      - name: Rust 서식
+        working-directory: apps/desktop/src-tauri
+        run: cargo fmt --check
+
+      - name: Rust clippy
+        working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Rust 테스트
+        working-directory: apps/desktop/src-tauri
+        run: cargo test

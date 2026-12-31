@@ -14,5 +14,11 @@
         "visible": false
       }
     ]
+  },
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }
