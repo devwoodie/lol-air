@@ -4,6 +4,8 @@
 
 **LOL.AIR** — 리그 오브 레전드 전용 보조 프로그램(LoL companion app). Mac·Windows 데스크톱 앱.
 
+- 한 줄 소개: **가볍게 켜 두는 롤 보조 프로그램**
+
 - 표기: 대문자 `LOL.AIR`, 읽기 "롤에어"
 - 이름 뜻: 맥북 에어처럼 '가벼움'
 - 주소: `lol-air.devwoodie.com` — 소개·다운로드 페이지와 소환사 검색 API(`/api/...`)

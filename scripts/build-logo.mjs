@@ -149,7 +149,7 @@ function ogSvg(wordmark, lockup, fonts) {
   const lockupWidth = lockup.width * scale;
   const lockupX = (W - lockupWidth) / 2;
   const lockupY = 205;
-  const tagline = centeredText(fonts.regular, "가볍고 예쁜 롤 보조 프로그램", 40, 420, W / 2);
+  const tagline = centeredText(fonts.regular, "가볍게 켜 두는 롤 보조 프로그램", 40, 420, W / 2);
   const url = centeredText(fonts.medium, "lol-air.devwoodie.com", 24, 580, W / 2);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>

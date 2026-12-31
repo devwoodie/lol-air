@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { OG_IMAGE_SVG_DATA_URI } from "./og-image.generated";
 
-export const OG_IMAGE_ALT = "LOL.AIR — 가볍고 예쁜 롤 보조 프로그램";
+export const OG_IMAGE_ALT = "LOL.AIR — 가볍게 켜 두는 롤 보조 프로그램";
 export const OG_IMAGE_SIZE = { width: 1200, height: 630 };
 
 /**

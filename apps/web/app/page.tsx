@@ -8,9 +8,7 @@ export default function Home() {
         <section className="flex flex-col gap-4">
           <Feather className="size-8" aria-hidden />
           <h1 className="text-5xl font-semibold tracking-tight">LOL.AIR</h1>
-          <p className="text-lg text-muted">
-            리그 오브 레전드만을 위한 가볍고 깔끔한 데스크톱 보조 프로그램
-          </p>
+          <p className="text-lg text-muted">가볍게 켜 두는 롤 보조 프로그램</p>
           <p className="text-sm text-muted">Mac · Windows 개발 중</p>
         </section>
       </main>
