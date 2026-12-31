@@ -21,7 +21,7 @@ use matches::state::MatchesState;
 use runes::state::RunesState;
 use search::state::SearchState;
 use settings::store::SettingsState;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -112,8 +112,9 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             // Mac: 창을 숨긴 채 Dock 아이콘을 누르면 다시 보인다
+            // RunEvent::Reopen 은 macOS 에만 있어서 경로로 쓴다(다른 OS 에서 쓰지 않는 import 경고가 나지 않게)
             #[cfg(target_os = "macos")]
-            if let RunEvent::Reopen { .. } = event {
+            if let tauri::RunEvent::Reopen { .. } = event {
                 tray::show_main_window(app);
             }
             #[cfg(not(target_os = "macos"))]
