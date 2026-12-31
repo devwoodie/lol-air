@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/devwoodie/lol-air/compare/v1.1.0...v1.2.0) (2026-12-31)
+
+
+### 새 기능
+
+* 설정 법적 고지에서 이용약관·개인정보처리방침 열기 ([f0ca610](https://github.com/devwoodie/lol-air/commit/f0ca6107224f0b899e58fa26ee19556b294ed943))
+
 ## [1.1.0](https://github.com/devwoodie/lol-air/compare/v1.0.1...v1.1.0) (2026-12-31)
 
 
