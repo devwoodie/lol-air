@@ -294,8 +294,10 @@ describe("홈", () => {
 });
 
 describe("빈 화면들", () => {
-  it.each(["전적"])("%s 는 준비 중", (name) => {
+  it.each(["전적"])("%s 는 연결 후 준비 중", async (name) => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
     renderApp();
+    await screen.findByText("Hide on bush");
     fireEvent.click(screen.getByRole("button", { name }));
     expect(screen.getByRole("main")).toHaveTextContent("준비 중이에요");
   });
@@ -497,5 +499,77 @@ describe("추천 룬", () => {
     await waitFor(() =>
       expect(settingsApi.update).toHaveBeenCalledWith({ runeAutoApply: { enabled: false } }),
     );
+  });
+});
+
+describe("연결이 필요한 메뉴", () => {
+  const NEEDS_CONNECTION = ["전적", "룬"] as const;
+  const ALWAYS = ["홈", "검색", "설정"] as const;
+  const HINT = "롤 클라이언트에 연결되면 쓸 수 있어요";
+  const NOT_CONNECTED = "롤을 켜면 여기에 나와요";
+
+  function navButton(name: string) {
+    return within(screen.getByRole("navigation", { name: "주요 메뉴" })).getByRole("button", {
+      name,
+    });
+  }
+
+  it("연결 전에는 전적·룬이 흐리고 이유를 설명한다", () => {
+    renderApp();
+    for (const name of NEEDS_CONNECTION) {
+      const button = navButton(name);
+      expect(button).toHaveAttribute("data-needs-connection", "true");
+      expect(button).toHaveAccessibleDescription(HINT);
+      expect(button).not.toHaveAttribute("aria-disabled");
+      expect(button).toBeEnabled();
+    }
+    for (const name of ALWAYS) {
+      expect(navButton(name)).not.toHaveAttribute("data-needs-connection");
+      expect(navButton(name)).not.toHaveAccessibleDescription(HINT);
+    }
+  });
+
+  it("연결되면 원래대로", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    await screen.findByText("Hide on bush");
+    for (const name of NEEDS_CONNECTION) {
+      expect(navButton(name)).not.toHaveAttribute("data-needs-connection");
+      expect(navButton(name)).not.toHaveAccessibleDescription(HINT);
+    }
+  });
+
+  it.each(NEEDS_CONNECTION)("연결 전 %s 화면은 롤을 켜라는 빈 상태", (name) => {
+    renderApp();
+    fireEvent.click(navButton(name));
+    expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent(NOT_CONNECTED);
+    expect(screen.getByRole("main")).not.toHaveTextContent("준비 중이에요");
+  });
+
+  it("연결 후 룬 화면은 원래 빈 상태", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    await screen.findByText("Hide on bush");
+    fireEvent.click(navButton("룬"));
+    expect(
+      await screen.findByText("챔피언 선택이 시작되면 추천 룬이 여기 나와요"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveTextContent(NOT_CONNECTED);
+  });
+
+  it("끊기면 그 화면에 머물며 빈 상태로 바뀐다", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    vi.mocked(runesApi.champSelect).mockResolvedValue(ARI_CHAMP_SELECT);
+    renderApp();
+    await screen.findByText("Hide on bush");
+    fireEvent.click(navButton("룬"));
+    await screen.findByRole("region", { name: "추천 룬 · 아리 미드" });
+
+    act(() => emitStatus("disconnected"));
+    expect(screen.getByRole("heading", { level: 1, name: "룬" })).toBeInTheDocument();
+    expect(navButton("룬")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("main")).toHaveTextContent(NOT_CONNECTED);
+    expect(screen.queryByRole("region", { name: /추천 룬/ })).not.toBeInTheDocument();
   });
 });
