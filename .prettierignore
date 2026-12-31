@@ -6,3 +6,6 @@ target
 apps/desktop/src-tauri/gen
 *.generated.ts
 scripts/mock-lcu/data/
+
+# release-please 가 자기 서식으로 쓴다 (손대지 않음)
+CHANGELOG.md

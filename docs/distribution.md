@@ -4,22 +4,39 @@
 
 GitHub Actions + [tauri-action](https://github.com/tauri-apps/tauri-action) (`.github/workflows/`)
 
-| 워크플로      | 언제                              | 하는 일                                                                                                                                                                    |
-| ------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | main push, PR                     | typecheck·lint·test·스크립트 테스트·prettier·cargo fmt·clippy·cargo test (Ubuntu, 네트워크가 필요한 `#[ignore]` 테스트는 안 돌림)                                          |
-| `release.yml` | `v*` 태그 push (또는 손으로 실행) | Mac 유니버설(.dmg + 업데이트용 .app.tar.gz)·Windows NSIS(.exe) 빌드 → Releases **드래프트** + `latest.json`. 배포 앱은 `VITE_SEARCH_ENABLED=false`(정식 키 전이라 검색 끔) |
+| 워크플로             | 언제                                                      | 하는 일                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | main push, PR                                             | typecheck·lint·test·스크립트 테스트·prettier·cargo fmt·clippy·cargo test (Ubuntu, 네트워크가 필요한 `#[ignore]` 테스트는 안 돌림)                                          |
+| `release.yml`        | release-please 가 부름, 비상용 `v*` 태그 push·손으로 실행 | Mac 유니버설(.dmg + 업데이트용 .app.tar.gz)·Windows NSIS(.exe) 빌드 → Releases **드래프트** + `latest.json`. 배포 앱은 `VITE_SEARCH_ENABLED=false`(정식 키 전이라 검색 끔) |
+| `release-please.yml` | main push                                                 | "출시 vX.Y.Z" PR 을 열어 두고, 머지되면 태그·드래프트 릴리스를 만들고 `release.yml` 을 부른다                                                                              |
 
 Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 쓴다. 공개 레포라 무료. 묶음 종류는 플랫폼별 설정 파일로 나눈다: `tauri.macos.conf.json`(app·dmg, 애드혹 서명 `signingIdentity: "-"`), `tauri.windows.conf.json`(nsis, msi 는 뺌 — 업데이트는 NSIS 기준).
 
-## 출시 절차
+## 출시 절차 (release-please)
 
-1. `pnpm version:bump X.Y.Z` — apps/desktop/package.json · tauri.conf.json · Cargo.toml · Cargo.lock 의 버전을 한 번에 바꾼다(형식 검사, git 명령은 실행하지 않음)
-2. 바뀐 파일 커밋
-3. `git tag vX.Y.Z`
-4. `git push --follow-tags` (태그 포함)
-5. Actions 의 Release 가 끝나면 GitHub Releases 의 드래프트를 확인하고 **공개(Publish)**
+1. 평소처럼 커밋·푸시한다. 커밋 메시지 앞머리가 변경 내역을 정한다: `feat:` → "새 기능", `fix:` → "고친 것", `perf:` → "빨라진 것". 그 밖(`chore`·`ci`·`docs`·`test`·`refactor`·`style`·`build`)은 노트에 나오지 않는다. `feat` 는 다음 버전의 가운데 자리(0.1.0 → 0.2.0), `fix`·`perf` 는 끝자리(0.1.0 → 0.1.1)를 올린다.
+2. main 에 push 될 때마다 봇(release-please)이 **"출시 vX.Y.Z"** PR 을 열거나 고쳐 둔다. PR 에는 이번 버전 CHANGELOG 와 버전 변경(루트·apps/desktop `package.json`, `Cargo.toml`, `.release-please-manifest.json`)이 들어 있다.
+3. 출시할 때가 되면 그 PR 을 머지한다.
+4. Actions 가 태그 `vX.Y.Z` 와 **드래프트** 릴리스(본문 = CHANGELOG)를 만들고, 이어서 `release.yml` 이 Mac·Windows 설치 파일과 `latest.json`(notes = 이번 버전 CHANGELOG)을 그 릴리스에 올린다.
+5. Releases 에서 드래프트의 설치 파일을 확인하고 **공개(Publish)** → 사용자 앱이 업데이트를 받는다.
 
-`/releases/latest/download/latest.json` 은 공개된(드래프트·프리릴리스가 아닌) 최신 릴리스에서만 받아진다. **드래프트를 공개해야 자동 업데이트가 퍼진다.** 첫 출시는 0.1.0.
+`/releases/latest/download/latest.json` 은 공개된(드래프트·프리릴리스가 아닌) 최신 릴리스에서만 받아진다. **드래프트를 공개해야 자동 업데이트가 퍼진다.**
+
+설정 파일
+
+| 파일                                   | 내용                                                                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `release-please-config.json`           | 한 패키지(`.`, node 방식), 태그 `vX.Y.Z`, PR 제목 "출시 v${version}", 한국어 변경 내역 구역, 드래프트(`draft: true`)·태그 바로 만들기(`force-tag-creation: true`), 같이 올릴 버전 파일(`extra-files`) |
+| `.release-please-manifest.json`        | 마지막 출시 버전 (처음 `0.0.0`)                                                                                                                                                                       |
+| `.github/workflows/release-please.yml` | 출시 PR 관리 → 릴리스가 만들어지면 그 릴리스 id 를 찾아 `release.yml` 을 `workflow_call` 로 부름 (GITHUB_TOKEN 으로 만든 태그는 다른 워크플로의 tag push 를 깨우지 못해서)                            |
+
+- 버전이 들어가는 곳: 루트 `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml` 은 출시 PR 이 올린다. `tauri.conf.json` 의 `version` 은 `"../package.json"` 을 가리켜 따로 바꾸지 않는다. **`Cargo.lock` 의 lol-air 항목은 release-please 가 못 바꾼다**(TOML 배열 필터 미지원) — 빌드는 `--locked` 를 쓰지 않아 문제없고, 다음에 로컬에서 cargo 를 돌리면 그 한 줄이 바뀌니 다음 커밋에 같이 넣는다.
+- **첫 출시(0.1.0)**: 매니페스트가 `0.0.0` 이고 `bootstrap-sha` 이후 커밋만 보므로 변경 내역이 짧다. 이 설정을 넣는 커밋(또는 그 뒤 빈 커밋) 본문에 `Release-As: 0.1.0` 한 줄을 넣으면 첫 출시 PR 이 0.1.0 으로 열린다. 예: `git commit --allow-empty -m "chore: 첫 출시" -m "Release-As: 0.1.0"`
+- **자동 공개로 바꾸기**: `release-please-config.json` 의 `"draft": true` 를 `false` 로. 그러면 머지하자마자 릴리스가 공개되고 설치 파일·`latest.json` 은 빌드가 끝난 뒤(수십 분) 올라간다 — 그 사이 앱의 업데이트 확인은 조용히 실패하고 다음 확인 때 다시 한다.
+- 레포 설정: Settings → Actions → General → Workflow permissions 에서 **"Allow GitHub Actions to create and approve pull requests"** 를 켜야 봇이 PR 을 만든다. GITHUB_TOKEN 으로 만든 PR 에서는 CI(`ci.yml`)가 자동으로 돌지 않는다(GitHub 제한) — 출시 PR 은 버전·CHANGELOG 만 바꾸므로 머지 뒤 main 의 CI 로 확인한다.
+- CHANGELOG.md 는 release-please 가 자기 서식으로 쓰므로 prettier 검사에서 뺐다(`.prettierignore`).
+
+비상용 수동 출시: `pnpm version:bump X.Y.Z`(루트·apps/desktop `package.json`·`Cargo.toml`·`Cargo.lock`) → 커밋 → `git tag vX.Y.Z` → `git push --follow-tags` → `release.yml` 이 드래프트를 새로 만든다. **평소엔 쓰지 않는다**(매니페스트가 어긋나므로 쓴 뒤에는 `.release-please-manifest.json` 도 그 버전으로 맞춘다). `release.yml` 을 손으로 실행(workflow_dispatch)해도 같다.
 
 ### Secrets 넣기 (처음 한 번)
 

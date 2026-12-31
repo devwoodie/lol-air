@@ -1,0 +1,55 @@
+# 출시 자동화: main 에 push 할 때마다 봇이 "출시 vX.Y.Z" PR 을 열어 두고 변경 내역(CHANGELOG)을 쌓는다.
+# 그 PR 을 머지하면 버전 올리기·태그·드래프트 릴리스까지 만들고, 이어서 release.yml 로 설치 파일·latest.json 을 올린다.
+# 설정: release-please-config.json, .release-please-manifest.json (docs/distribution.md)
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      body: ${{ steps.release.outputs.body }}
+      release_id: ${{ steps.release-id.outputs.id }}
+    steps:
+      - uses: googleapis/release-please-action@v4.4.1
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # release-please 는 릴리스 id 를 주지 않아서 태그로 찾는다(드래프트도 보이게 목록 API 로)
+      - name: 드래프트 릴리스 id 찾기
+        id: release-id
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n 1)
+          if [ -z "$id" ]; then
+            echo "릴리스 ${TAG} 를 찾지 못했습니다" >&2
+            exit 1
+          fi
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      release-id: ${{ needs.release-please.outputs.release_id }}
+      notes: ${{ needs.release-please.outputs.body }}
+    secrets: inherit

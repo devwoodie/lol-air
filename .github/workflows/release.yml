@@ -1,5 +1,8 @@
-# 출시: v* 태그를 push 하면 Mac(유니버설 .dmg + 업데이트용 .app.tar.gz)·Windows(NSIS .exe)를 빌드해
-# GitHub Releases 에 "드래프트"로 올린다. 사람이 확인하고 공개해야 latest.json(자동 업데이트)이 퍼진다.
+# 출시 빌드: Mac(유니버설 .dmg + 업데이트용 .app.tar.gz)·Windows(NSIS .exe)를 빌드해 GitHub Releases 에 올린다.
+# - 평소: release-please 워크플로가 출시 PR 머지 후 만든 드래프트 릴리스(release-id)에 workflow_call 로 올린다.
+#   (GITHUB_TOKEN 으로 만든 태그는 다른 워크플로의 tag push 를 깨우지 못해서 직접 부른다)
+# - 비상: 사람이 v* 태그를 push 하거나 손으로 실행하면 드래프트 릴리스를 새로 만들어 올린다.
+# 사람이 드래프트를 확인하고 공개해야 latest.json(자동 업데이트)이 퍼진다.
 # 비밀값은 GitHub Secrets 로만 받고 출력하지 않는다. Riot 키는 필요 없다(검색 서버는 Vercel).
 name: Release
 
@@ -7,6 +10,21 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: 릴리스 태그 (예 v0.1.0)
+        type: string
+        required: true
+      release-id:
+        description: 이미 만들어진(드래프트) 릴리스 id — 여기에 설치 파일·latest.json 을 올린다
+        type: string
+        required: true
+      notes:
+        description: 업데이트 노트(latest.json 의 notes). 이번 버전 CHANGELOG
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -24,8 +42,26 @@ jobs:
             args: ""
             rust-targets: ""
     runs-on: ${{ matrix.platform }}
+    env:
+      # 손으로 만드는 릴리스(태그 push·수동 실행)의 본문. release-please 릴리스는 본문이 CHANGELOG 라 이걸 쓰지 않는다
+      MANUAL_RELEASE_BODY: |
+        가볍게 켜 두는 롤 보조 프로그램 LOL.AIR
+
+        ## 설치
+        - Mac: `LOL.AIR_*_universal.dmg` 를 열어 LOL.AIR 를 응용 프로그램 폴더로 옮깁니다.
+        - Windows: `LOL.AIR_*_x64-setup.exe` 를 실행합니다.
+
+        ## 처음 열 때 경고
+        코드 서명 인증서가 없어 처음 한 번 경고가 뜹니다. 안내: https://lol-air.devwoodie.com (설치 안내 자리)
+        - Mac: 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"
+        - Windows: "Windows의 PC 보호" 창에서 "추가 정보" → "실행"
+
+        LOL.AIR isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
     steps:
       - uses: actions/checkout@v7
+        with:
+          # release-please 에서 부르면 그 태그(출시 커밋)를 빌드
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: pnpm/action-setup@v6
 
@@ -56,22 +92,13 @@ jobs:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
           args: ${{ matrix.args }}
-          # 태그 push 면 그 태그, 손으로 돌리면 앱 버전으로 v__VERSION__
-          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v__VERSION__' }}
+          # release-please: 그 태그·릴리스에 올림 / 태그 push: 그 태그 / 손으로: 앱 버전으로 v__VERSION__
+          tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v__VERSION__' }}
+          # 있으면 새로 만들지 않고 이 릴리스에 올린다 (비어 있으면 tauri-action 이 드래프트를 새로 만든다)
+          releaseId: ${{ inputs.release-id }}
           releaseName: LOL.AIR v__VERSION__
-          releaseBody: |
-            가볍게 켜 두는 롤 보조 프로그램 LOL.AIR v__VERSION__
-
-            ## 설치
-            - Mac: `LOL.AIR_*_universal.dmg` 를 열어 LOL.AIR 를 응용 프로그램 폴더로 옮깁니다.
-            - Windows: `LOL.AIR_*_x64-setup.exe` 를 실행합니다.
-
-            ## 처음 열 때 경고
-            코드 서명 인증서가 없어 처음 한 번 경고가 뜹니다. 안내: https://lol-air.devwoodie.com (설치 안내 자리)
-            - Mac: 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"
-            - Windows: "Windows의 PC 보호" 창에서 "추가 정보" → "실행"
-
-            LOL.AIR isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
+          # latest.json 의 notes 로도 쓰인다: release-please 면 이번 버전 CHANGELOG
+          releaseBody: ${{ inputs.notes || env.MANUAL_RELEASE_BODY }}
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "241ae9008216adcec4087f770d5a297bd5390baa",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "pull-request-title-pattern": "출시 v${version}",
+  "pull-request-header": "이 PR 을 머지하면 버전을 올리고 태그·드래프트 릴리스를 만든 뒤 Mac·Windows 설치 파일과 latest.json 을 자동으로 빌드해 올려요. 드래프트를 확인하고 공개하면 사용자에게 업데이트가 퍼져요.",
+  "draft": true,
+  "force-tag-creation": true,
+  "changelog-sections": [
+    {
+      "type": "feat",
+      "section": "새 기능"
+    },
+    {
+      "type": "fix",
+      "section": "고친 것"
+    },
+    {
+      "type": "perf",
+      "section": "빨라진 것"
+    },
+    {
+      "type": "revert",
+      "section": "되돌린 것",
+      "hidden": true
+    },
+    {
+      "type": "docs",
+      "section": "문서",
+      "hidden": true
+    },
+    {
+      "type": "style",
+      "section": "서식",
+      "hidden": true
+    },
+    {
+      "type": "chore",
+      "section": "기타",
+      "hidden": true
+    },
+    {
+      "type": "refactor",
+      "section": "코드 정리",
+      "hidden": true
+    },
+    {
+      "type": "test",
+      "section": "테스트",
+      "hidden": true
+    },
+    {
+      "type": "build",
+      "section": "빌드",
+      "hidden": true
+    },
+    {
+      "type": "ci",
+      "section": "CI",
+      "hidden": true
+    }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "apps/desktop/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "toml",
+          "path": "apps/desktop/src-tauri/Cargo.toml",
+          "jsonpath": "$.package.version"
+        }
+      ]
+    }
+  }
+}
