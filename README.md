@@ -24,6 +24,7 @@
 
 > **English** — LOL.AIR is a lightweight, free League of Legends companion for Mac and Windows.
 > It auto-accepts matches, applies Riot's recommended runes when you lock in, and shows your match history from the League client.
+> It also shows LP changes after ranked games and your queue time, and supports ARAM recommendations.
 > It only uses the League client API and Live Client Data that Riot makes available, never reads game memory and gives no in-game advantage.
 >
 > English website: [https://lol-air.devwoodie.com/en](https://lol-air.devwoodie.com/en)
@@ -43,6 +44,9 @@
 | 내 전적                 | 최근 20판과 10명 상세 기록을 롤 클라이언트에서 바로            |
 | 메뉴 막대에 조용히 상주 | 창을 닫아도 뒤에서 동작하고, 로그인할 때 자동으로 켤 수 있어요 |
 | 자동 업데이트           | 새 버전을 알아서 받아 두고, 누르면 바로 바뀌어요               |
+| LP 변화 알림            | 랭크 게임이 끝나면 오르고 내린 LP와 승급·강등을 알려 줘요      |
+| 매칭 대기 시간          | 매칭 중이면 홈 위에 지난 시간과 예상 시간을 보여 줘요          |
+| 칼바람 나락             | 칼바람에서는 칼바람용 추천 룬·아이템을 보여 줘요               |
 
 곧: 소환사 검색(`이름#태그`) — Riot 정식 API 키 승인 후 열려요.
 
