@@ -6,6 +6,7 @@ import { MatchesPage } from "./features/matches/MatchesPage";
 import { SideNav } from "./features/navigation/SideNav";
 import { useNavigationStore, type Page } from "./features/navigation/store";
 import { RunesPage } from "./features/runes/RunesPage";
+import { useChampSelectSync } from "./features/runes/useChampSelect";
 import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { useReadyCheckSync } from "./features/matchmaking/useReadyCheckSync";
@@ -25,6 +26,7 @@ function App() {
   useLcuQuerySync();
   useSettingsSync();
   useReadyCheckSync();
+  useChampSelectSync();
   const page = useNavigationStore((state) => state.page);
   const CurrentPage = PAGES[page];
 

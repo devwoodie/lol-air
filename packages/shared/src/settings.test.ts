@@ -11,6 +11,7 @@ describe("설정 스키마", () => {
     expect(SettingsSchema.parse(DEFAULT_SETTINGS)).toEqual({
       autoAccept: { enabled: false },
       matchFoundNotify: { enabled: true },
+      runeAutoApply: { enabled: true },
     });
   });
 
@@ -23,8 +24,13 @@ describe("설정 스키마", () => {
       SettingsSchema.parse({
         autoAccept: { enabled: true, delaySec: 2 },
         matchFoundNotify: { enabled: false },
+        runeAutoApply: { enabled: false },
       }),
-    ).toEqual({ autoAccept: { enabled: true }, matchFoundNotify: { enabled: false } });
+    ).toEqual({
+      autoAccept: { enabled: true },
+      matchFoundNotify: { enabled: false },
+      runeAutoApply: { enabled: false },
+    });
   });
 
   it("수락 창 이벤트: 자동 수락 예정 시각은 있을 수도 없을 수도", () => {

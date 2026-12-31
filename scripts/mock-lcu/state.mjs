@@ -1,3 +1,5 @@
+import { initialPerks } from "./perks.mjs";
+
 // 가짜 LCU 의 소환사·랭크 상태와 키 조작에 따른 변화. 서버와 분리한 순수 함수들.
 
 const TIERS = [
@@ -37,6 +39,9 @@ export function initialState() {
     flex: UNRANKED,
     /** 매칭 수락 창. 없으면 null (GET 은 404) */
     readyCheck: null,
+    /** 챔피언 선택 세션. 없으면 null (GET 은 404) */
+    champSelect: null,
+    perks: initialPerks(),
   };
 }
 
@@ -146,6 +151,7 @@ export function clearReadyCheck(state) {
 
 /** GET /lol-gameflow/v1/gameflow-phase */
 export function gameflowPhase(state) {
+  if (state.champSelect) return "ChampSelect";
   if (!state.readyCheck) return "None";
   return state.readyCheck.state === "EveryoneReady" ? "ChampSelect" : "ReadyCheck";
 }

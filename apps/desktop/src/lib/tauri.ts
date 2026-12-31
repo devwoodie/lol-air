@@ -20,6 +20,15 @@ export const lcu = {
 export const SETTINGS_CHANGED_EVENT = "settings://changed";
 export const READY_CHECK_EVENT = "matchmaking://ready-check";
 
+export const CHAMP_SELECT_CHANGED_EVENT = "champselect://changed";
+export const RUNES_APPLIED_EVENT = "runes://applied";
+
+export const runesApi = {
+  champSelect: () => invoke<unknown>("get_champ_select"),
+  /** 추천 index 를 "LOL.AIR 챔피언" 페이지에 쓴다 */
+  apply: (index: number) => invoke<unknown>("apply_rune_page", { index }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
@@ -64,4 +73,12 @@ export function onSettingsChanged(handler: (payload: unknown) => void): Unsubscr
 
 export function onReadyCheck(handler: (payload: unknown) => void): Unsubscribe {
   return subscribe(READY_CHECK_EVENT, handler);
+}
+
+export function onChampSelectChanged(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(CHAMP_SELECT_CHANGED_EVENT, handler);
+}
+
+export function onRunesApplied(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(RUNES_APPLIED_EVENT, handler);
 }

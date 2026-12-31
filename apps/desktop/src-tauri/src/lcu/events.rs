@@ -7,12 +7,18 @@ use serde_json::Value;
 pub const SUBSCRIBE_MESSAGE: &str = r#"[5, "OnJsonApiEvent"]"#;
 
 /// 처리하는 URI. 필요한 기능이 생기면 늘린다.
-const FORWARDED_URI_PREFIXES: [&str; 4] = [
+const FORWARDED_URI_PREFIXES: [&str; 5] = [
     "/lol-summoner/v1/current-summoner",
     "/lol-ranked/v1/current-ranked-stats",
     READY_CHECK_URI,
-    "/lol-gameflow/v1/gameflow-phase",
+    GAMEFLOW_PHASE_URI,
+    CHAMP_SELECT_SESSION_URI,
 ];
+
+/// 게임 단계. 챔피언 선택이 끝났는지 판단에도 쓴다.
+pub const GAMEFLOW_PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
+/// 챔피언 선택 세션. 백엔드(추천 룬·자동 적용)가 처리한다.
+pub const CHAMP_SELECT_SESSION_URI: &str = "/lol-champ-select/v1/session";
 
 /// 매칭 수락 창. 백엔드(자동 수락·알림)가 처리한다.
 pub const READY_CHECK_URI: &str = "/lol-matchmaking/v1/ready-check";
@@ -94,6 +100,14 @@ mod tests {
             parse_event_message(phase).unwrap().data,
             json!("ReadyCheck")
         );
+    }
+
+    #[test]
+    fn 챔피언_선택_세션_이벤트를_고른다() {
+        let text = r#"[8,"OnJsonApiEvent",{"uri":"/lol-champ-select/v1/session","eventType":"Delete","data":null}]"#;
+        let event = parse_event_message(text).unwrap();
+        assert_eq!(event.uri, CHAMP_SELECT_SESSION_URI);
+        assert_eq!(event.event_type, "Delete");
     }
 
     #[test]

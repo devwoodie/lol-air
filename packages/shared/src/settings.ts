@@ -16,6 +16,10 @@ export const SettingsSchema = z.object({
   matchFoundNotify: z.object({
     enabled: z.boolean(),
   }),
+  /** 챔피언을 확정하면 추천 1번을 LOL.AIR 페이지에 적용 */
+  runeAutoApply: z.object({
+    enabled: z.boolean(),
+  }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -23,11 +27,13 @@ export type Settings = z.infer<typeof SettingsSchema>;
 export interface SettingsPatch {
   autoAccept?: Partial<Settings["autoAccept"]>;
   matchFoundNotify?: Partial<Settings["matchFoundNotify"]>;
+  runeAutoApply?: Partial<Settings["runeAutoApply"]>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   autoAccept: { enabled: false },
   matchFoundNotify: { enabled: true },
+  runeAutoApply: { enabled: true },
 };
 
 /**

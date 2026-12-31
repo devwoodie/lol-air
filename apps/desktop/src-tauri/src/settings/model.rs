@@ -23,9 +23,24 @@ pub struct MatchFoundNotify {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RuneAutoApply {
+    pub enabled: bool,
+}
+
+impl Default for RuneAutoApply {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub auto_accept: AutoAccept,
     pub match_found_notify: MatchFoundNotify,
+    /// 예전 파일에 없으면 기본값(켜짐)
+    #[serde(default)]
+    pub rune_auto_apply: RuneAutoApply,
 }
 
 impl Default for Settings {
@@ -34,6 +49,7 @@ impl Default for Settings {
         Self {
             auto_accept: AutoAccept { enabled: false },
             match_found_notify: MatchFoundNotify { enabled: true },
+            rune_auto_apply: RuneAutoApply::default(),
         }
     }
 }
@@ -50,6 +66,12 @@ pub struct MatchFoundNotifyPatch {
     pub enabled: Option<bool>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RuneAutoApplyPatch {
+    pub enabled: Option<bool>,
+}
+
 /// 화면에서 보내는 부분 갱신. 빠진 값은 그대로 둔다.
 /// 화면이 보내는 값이라 모르는 필드(예전 `delaySec` 포함)는 거부해서 잘못된 호출을 바로 드러낸다.
 #[derive(Debug, Default, Deserialize)]
@@ -57,6 +79,7 @@ pub struct MatchFoundNotifyPatch {
 pub struct SettingsPatch {
     pub auto_accept: Option<AutoAcceptPatch>,
     pub match_found_notify: Option<MatchFoundNotifyPatch>,
+    pub rune_auto_apply: Option<RuneAutoApplyPatch>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq, Serialize)]
@@ -79,6 +102,12 @@ pub fn apply_patch(current: Settings, patch: SettingsPatch) -> Settings {
                 .match_found_notify
                 .and_then(|change| change.enabled)
                 .unwrap_or(current.match_found_notify.enabled),
+        },
+        rune_auto_apply: RuneAutoApply {
+            enabled: patch
+                .rune_auto_apply
+                .and_then(|change| change.enabled)
+                .unwrap_or(current.rune_auto_apply.enabled),
         },
     }
 }
@@ -174,7 +203,38 @@ mod tests {
         let value = serde_json::to_value(Settings::default()).unwrap();
         assert_eq!(
             value,
-            json!({ "autoAccept": { "enabled": false }, "matchFoundNotify": { "enabled": true } })
+            json!({
+                "autoAccept": { "enabled": false },
+                "matchFoundNotify": { "enabled": true },
+                "runeAutoApply": { "enabled": true }
+            })
         );
+    }
+
+    #[test]
+    fn 룬_자동_적용은_기본_켜짐() {
+        assert!(Settings::default().rune_auto_apply.enabled);
+    }
+
+    #[test]
+    fn 룬_자동_적용이_없는_예전_파일은_켜짐으로_읽는다() {
+        let stored = json!({
+            "autoAccept": { "enabled": true, "delaySec": 2 },
+            "matchFoundNotify": { "enabled": false }
+        });
+        let settings = from_stored(Some(stored));
+        assert!(settings.auto_accept.enabled);
+        assert!(!settings.match_found_notify.enabled);
+        assert!(settings.rune_auto_apply.enabled);
+    }
+
+    #[test]
+    fn 룬_자동_적용을_끈다() {
+        let next = apply_patch(
+            Settings::default(),
+            patch(json!({ "runeAutoApply": { "enabled": false } })),
+        );
+        assert!(!next.rune_auto_apply.enabled);
+        assert!(next.match_found_notify.enabled);
     }
 }

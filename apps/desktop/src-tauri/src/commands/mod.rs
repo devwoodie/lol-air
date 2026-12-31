@@ -7,6 +7,9 @@ use crate::lcu::error::LcuError;
 use crate::lcu::models::{RankedStats, Summoner};
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
+use crate::runes::apply::RuneError;
+use crate::runes::state::RunesState;
+use crate::runes::view::ChampSelectView;
 use crate::settings::model::{Settings, SettingsError, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 
@@ -42,4 +45,24 @@ pub async fn update_settings(
     let settings = state.update(patch).await?;
     let _ = app.emit(SETTINGS_CHANGED_EVENT, settings);
     Ok(settings)
+}
+
+#[tauri::command]
+pub async fn get_champ_select(state: State<'_, RunesState>) -> Result<ChampSelectView, RuneError> {
+    Ok(state.view().await)
+}
+
+/// 추천 index 를 "LOL.AIR 챔피언" 페이지에 쓴다. 결과는 champselect://changed, runes://applied 로도 알린다.
+#[tauri::command]
+pub async fn apply_rune_page(
+    app: AppHandle,
+    lcu: State<'_, LcuState>,
+    runes: State<'_, RunesState>,
+    index: usize,
+) -> Result<String, RuneError> {
+    let client = lcu
+        .client()
+        .await
+        .ok_or_else(|| RuneError::Lcu(LcuError::NotConnected.to_string()))?;
+    runes.apply(&app, &client, index).await
 }

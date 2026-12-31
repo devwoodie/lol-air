@@ -1,4 +1,4 @@
-//! LCU 웹소켓 구독. 필요한 이벤트만 `lcu://event` 로 화면에 보내고, 수락 창은 매칭 처리로 넘긴다.
+//! LCU 웹소켓 구독. 필요한 이벤트만 `lcu://event` 로 화면에 보내고, 수락 창·챔피언 선택은 백엔드 처리로 넘긴다.
 
 use futures_util::{SinkExt, StreamExt};
 use tauri::{AppHandle, Emitter};
@@ -9,8 +9,12 @@ use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 
 use super::client::basic_auth_value;
 use super::credentials::Credentials;
-use super::events::{READY_CHECK_URI, SUBSCRIBE_MESSAGE, parse_event_message};
+use super::events::{
+    CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, READY_CHECK_URI, SUBSCRIBE_MESSAGE,
+    parse_event_message,
+};
 use crate::matchmaking::handler::MatchmakingHandler;
+use crate::runes::state::{handle_gameflow_phase, handle_session_event};
 
 pub const LCU_EVENT: &str = "lcu://event";
 
@@ -42,11 +46,16 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
         let Some(event) = parse_event_message(&text) else {
             continue;
         };
-        if event.uri == READY_CHECK_URI {
+        match event.uri.as_str() {
             // 수락 창은 매초 갱신되므로 화면에는 matchmaking://ready-check 로 바뀐 것만 보낸다
-            matchmaking.handle(&app, &event).await;
-        } else {
-            app.emit(LCU_EVENT, event)?;
+            READY_CHECK_URI => matchmaking.handle(&app, &event).await,
+            // 챔피언 선택은 champselect://changed 로 정리해서 보낸다
+            CHAMP_SELECT_SESSION_URI => handle_session_event(&app, &event).await,
+            GAMEFLOW_PHASE_URI => {
+                handle_gameflow_phase(&app, &event.data).await;
+                app.emit(LCU_EVENT, event)?;
+            }
+            _ => app.emit(LCU_EVENT, event)?,
         }
     }
     Ok(())

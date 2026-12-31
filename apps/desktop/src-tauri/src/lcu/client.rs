@@ -77,6 +77,27 @@ impl LcuClient {
         Ok(())
     }
 
+    /// JSON 본문을 보내고 응답 JSON 을 받는다. 본문 없는 응답(204 등)은 Null.
+    pub async fn send_json(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: &Value,
+    ) -> Result<Value, LcuError> {
+        let response = self
+            .http
+            .request(method, format!("{}{path}", self.base_url))
+            .json(body)
+            .send()
+            .await?
+            .error_for_status()?;
+        let bytes = response.bytes().await?;
+        if bytes.is_empty() {
+            return Ok(Value::Null);
+        }
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+
     pub async fn get_json(&self, path: &str) -> Result<Value, LcuError> {
         let response = self
             .http

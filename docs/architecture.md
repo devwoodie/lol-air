@@ -45,27 +45,38 @@ React 화면 ──invoke/event──▶ Rust ──HTTPS(127.0.0.1, 자체 서�
 
 Tauri 이벤트·명령
 
-| 이름                               | 종류   | 내용                                                                                                        |
-| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| `lcu://status`                     | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                                 |
-| `lcu://event`                      | 이벤트 | `{ uri, eventType, data }`. 소환사·랭크·게임 단계(gameflow-phase) URI. 수락 창은 아래 매칭 이벤트로         |
-| `lcu_status`                       | 명령   | 지금 상태                                                                                                   |
-| `get_current_summoner`             | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                                |
-| `get_ranked_stats`                 | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null)         |
-| `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)     |
-| `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                     |
-| `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? } }`, 모르는 필드는 거부) |
+| 이름                               | 종류   | 내용                                                                                                                                      |
+| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `lcu://status`                     | 이벤트 | 상태가 바뀔 때 `"waiting" \| "connected" \| "disconnected"`                                                                               |
+| `lcu://event`                      | 이벤트 | `{ uri, eventType, data }`. 소환사·랭크·게임 단계(gameflow-phase) URI. 수락 창은 아래 매칭 이벤트로                                       |
+| `lcu_status`                       | 명령   | 지금 상태                                                                                                                                 |
+| `get_current_summoner`             | 명령   | `{ gameName, tagLine, profileIconId, summonerLevel, puuid }`                                                                              |
+| `get_ranked_stats`                 | 명령   | `{ solo, flex }` 각 `{ tier, division, leaguePoints, wins, losses }` 또는 null(배치 전은 tier null)                                       |
+| `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)                                   |
+| `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                                                   |
+| `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? }, runeAutoApply?: { enabled? } }`, 모르는 필드는 거부) |
+| `champselect://changed`            | 이벤트 | 챔피언 선택 상태 `{ active, championId, championName, position, locked, recommendations[], appliedIndex, error }`                         |
+| `runes://applied`                  | 이벤트 | 룬 적용 결과 `{ pageName, ok, error }`                                                                                                    |
+| `get_champ_select`                 | 명령   | 지금 챔피언 선택 상태 (위와 같은 모양)                                                                                                    |
+| `apply_rune_page`                  | 명령   | 추천 `index` 를 "LOL.AIR 챔피언" 페이지에 쓴다                                                                                            |
 
 쓰는 LCU 엔드포인트 (공식 문서가 없어 **실제 클라이언트로 확인 필요**)
 
-| 엔드포인트                                    | 쓰는 필드                                                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /lol-summoner/v1/current-summoner`       | gameName, tagLine, profileIconId, summonerLevel, puuid                                                 |
-| `GET /lol-ranked/v1/current-ranked-stats`     | queueMap.RANKED_SOLO_5x5 / RANKED_FLEX_SR 의 tier, division, leaguePoints, wins, losses                |
-| `GET /lol-matchmaking/v1/ready-check`         | state(InProgress·EveryoneReady·Invalid…), playerResponse(None·Accepted·Declined). 수락 창이 없으면 404 |
-| `POST /lol-matchmaking/v1/ready-check/accept` | 매칭 수락 (본문 없음)                                                                                  |
-| `GET /lol-gameflow/v1/gameflow-phase`         | 게임 단계 문자열 (지금은 이벤트만 전달)                                                                |
-| 웹소켓 `OnJsonApiEvent` (위 URI)              | 값이 바뀌면 화면이 다시 불러온다                                                                       |
+| 엔드포인트                                                                          | 쓰는 필드                                                                                                                                                        |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /lol-summoner/v1/current-summoner`                                             | gameName, tagLine, profileIconId, summonerLevel, puuid                                                                                                           |
+| `GET /lol-ranked/v1/current-ranked-stats`                                           | queueMap.RANKED_SOLO_5x5 / RANKED_FLEX_SR 의 tier, division, leaguePoints, wins, losses                                                                          |
+| `GET /lol-matchmaking/v1/ready-check`                                               | state(InProgress·EveryoneReady·Invalid…), playerResponse(None·Accepted·Declined). 수락 창이 없으면 404                                                           |
+| `POST /lol-matchmaking/v1/ready-check/accept`                                       | 매칭 수락 (본문 없음)                                                                                                                                            |
+| `GET /lol-gameflow/v1/gameflow-phase`                                               | 게임 단계 문자열. ChampSelect 가 아니면 챔피언 선택 상태를 비운다                                                                                                |
+| `/lol-champ-select/v1/session` (웹소켓 Create·Update·Delete)                        | localPlayerCellId, myTeam[].cellId·championId(확정)·championPickIntent·assignedPosition                                                                          |
+| `GET /lol-champ-select/v1/current-champion`                                         | 확정 챔피언 id (확정 전 0). 지금은 mock 에만 있고 앱은 세션으로 판단                                                                                             |
+| `GET /lol-perks/v1/recommended-pages/champion/{id}/position/{pos}/map/11`           | 추천 최대 3개. perks[].id + primaryPerkStyleId·secondaryPerkStyleId 또는 selectedPerkIds + primaryStyleId·subStyleId 두 모양을 다 받는다. 포지션을 모르면 `none` |
+| `GET /lol-game-data/assets/v1/perks.json`·`perkstyles.json`·`champion-summary.json` | 룬·스타일·챔피언 이름(클라이언트 언어)과 iconPath. 한 번 받아 둔다                                                                                               |
+| `GET /lol-perks/v1/pages`·`/inventory`                                              | id·name·isEditable·isDeletable / ownedPageCount                                                                                                                  |
+| `POST /lol-perks/v1/pages`, `PUT /lol-perks/v1/pages/{id}`                          | `{ name, primaryStyleId, subStyleId, selectedPerkIds(9), current: true }` (PUT 은 id 포함)                                                                       |
+| `PUT /lol-perks/v1/currentpage`                                                     | 본문은 페이지 id                                                                                                                                                 |
+| 웹소켓 `OnJsonApiEvent` (위 URI)                                                    | 값이 바뀌면 화면이 다시 불러온다                                                                                                                                 |
 
 #### 자동 수락·게임 잡힘 알림 (`src-tauri/src/matchmaking`, `src/settings`)
 
@@ -81,9 +92,23 @@ Tauri 이벤트·명령
 
 **실제 클라이언트로 확인 필요**: ready-check 필드와 상태 이름, 404 동작, accept 응답 코드, 알림음 이름(macOS `NSUserNotificationDefaultSoundName`, Windows `Default`)과 개발 빌드에서 알림이 뜨는지.
 
+#### 추천 룬·룬 자동 적용 (`src-tauri/src/runes`)
+
+1. 웹소켓 champ-select 세션에서 내 칸(localPlayerCellId)의 챔피언과 포지션을 읽는다. 확정 전에는 pick intent 를 보여 준다.
+2. 챔피언·포지션이 바뀔 때만 추천을 다시 받는다(최대 3개). 룬 이름·아이콘은 game-data 에서 한 번 받아 두고, iconPath 는 CommunityDragon 주소로 바꾼다
+   (`/lol-game-data/assets/v1/` 뒤를 소문자로 → `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/...`, 실제 주소 200 확인함).
+3. 적용: 페이지 목록에서 "LOL.AIR " 로 시작하고 편집 가능한 우리 페이지가 있으면 그것만 PUT, 없으면 빈 칸이 있을 때만 POST, 그다음 현재 페이지로 지정.
+   **사용자 페이지는 고치거나 지우지 않는다.** 칸은 지울 수 있는(사용자가 만든) 페이지 수로 센다. 가득 차면 아무것도 보내지 않고 안내한다. 룬이 9개가 아니면 보내지 않는다.
+4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번을 적용한다(pick intent 로는 하지 않음). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
+5. 세션 Delete 또는 게임 단계가 ChampSelect 가 아니면 상태를 비운다.
+
+페이지 이름은 `LOL.AIR {챔피언}`, 25자를 넘으면 자른다.
+
+**실제 클라이언트로 확인 필요**: 위 엔드포인트·필드 전부, 추천 응답 모양(두 모양 중 무엇인지·파편 포함 여부), 포지션 값(`none`), 페이지 이름 길이 제한, 기본 페이지가 칸을 차지하지 않는지, PUT 으로 고칠 수 있는지.
+
 #### 이미지
 
-CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 `rcp-be-lol-game-data/.../v1/profile-icons/{id}.jpg`, 티어 엠블럼 `rcp-fe-lol-static-assets/.../ranked-emblem/emblem-{tier}.png` (경로 **확인 필요**). 못 받으면 회색 자리.
+CommunityDragon 공개 주소(키 필요 없음)를 쓴다. 프로필 아이콘 `rcp-be-lol-game-data/.../v1/profile-icons/{id}.jpg`, 티어 엠블럼 `rcp-fe-lol-static-assets/.../ranked-emblem/emblem-{tier}.png`, 룬 아이콘 `rcp-be-lol-game-data/.../v1/perk-images/...` (세 경로 모두 실제 주소 200 확인). 못 받으면 회색 자리.
 지금은 `tauri.conf.json` 의 CSP 가 null 이라 그대로 로드된다. 나중에 CSP 를 켤 때 `img-src` 에 `https://raw.communitydragon.org` 를 허용해야 한다.
 
 ### 2. 앱 ↔ Vercel ↔ Riot API (소환사 검색)

@@ -5,6 +5,7 @@ import { PageLayout } from "../../components/PageLayout";
 import { ToggleRow } from "../../components/ToggleRow";
 import { appVersion } from "../../lib/tauri";
 import { MatchSettingsRows } from "./MatchSettingsRows";
+import { RuneAutoApplyRow } from "./RuneAutoApplyRow";
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -33,7 +34,7 @@ export function SettingsPage() {
       <div className="flex max-w-xl flex-col gap-5">
         <SettingsSection title="기능">
           <MatchSettingsRows detailed />
-          <ToggleRow label="룬 자동 적용" description="준비 중이에요" disabled />
+          <RuneAutoApplyRow detailed />
           <ToggleRow label="스펠 자동 적용" description="준비 중이에요" disabled />
         </SettingsSection>
         <SettingsSection title="정보">

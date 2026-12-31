@@ -4,12 +4,6 @@ import { createServer } from "node:https";
 import { generate } from "selfsigned";
 import { WebSocketServer } from "ws";
 
-export const SUMMONER_PATH = "/lol-summoner/v1/current-summoner";
-export const RANKED_PATH = "/lol-ranked/v1/current-ranked-stats";
-export const READY_CHECK_PATH = "/lol-matchmaking/v1/ready-check";
-export const ACCEPT_PATH = "/lol-matchmaking/v1/ready-check/accept";
-export const GAMEFLOW_PHASE_PATH = "/lol-gameflow/v1/gameflow-phase";
-
 async function createCertificate() {
   const pems = await generate([{ name: "commonName", value: "127.0.0.1" }], {
     keySize: 2048,
@@ -25,7 +19,7 @@ function isAuthorized(header, token) {
   return header === expected;
 }
 
-function sendJson(response, status, body) {
+function send(response, status, body) {
   if (body === undefined) {
     response.writeHead(status);
     response.end();
@@ -35,24 +29,40 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+async function readJson(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const text = Buffer.concat(chunks).toString("utf8");
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * routes: { ["GET /path"]: () => ({ status, body }) }. 열린 서버의 { port, token, publish, close } 를 돌려준다.
+ * routes: [[method, 정규식, ({ params, body }) => ({ status, body })]].
+ * 열린 서버의 { port, token, publish, close } 를 돌려준다.
  * publish(uri, data, eventType) 는 구독한 웹소켓에 [8, "OnJsonApiEvent", {...}] 를 보낸다.
  */
 export async function openServer(routes) {
   const token = randomBytes(16).toString("base64url");
-  const server = createServer(await createCertificate(), (request, response) => {
+  const server = createServer(await createCertificate(), async (request, response) => {
     if (!isAuthorized(request.headers.authorization, token)) {
-      sendJson(response, 401, { message: "unauthorized" });
+      send(response, 401, { message: "unauthorized" });
       return;
     }
-    const route = routes[`${request.method} ${request.url ?? ""}`];
-    if (!route) {
-      sendJson(response, 404, { message: "not found" });
+    const path = (request.url ?? "").split("?")[0];
+    for (const [method, pattern, handle] of routes) {
+      const match = request.method === method ? pattern.exec(path) : null;
+      if (!match) continue;
+      const body = await readJson(request);
+      const result = handle({ params: match.slice(1), body });
+      send(response, result.status, result.body);
       return;
     }
-    const { status, body } = route();
-    sendJson(response, status, body);
+    send(response, 404, { message: "not found" });
   });
 
   const sockets = new WebSocketServer({ noServer: true });
