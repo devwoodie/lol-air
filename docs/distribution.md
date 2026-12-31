@@ -18,7 +18,7 @@ Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 �
 2. main 에 push 될 때마다 봇(release-please)이 **"출시 vX.Y.Z"** PR 을 열거나 고쳐 둔다. PR 에는 이번 버전 CHANGELOG 와 버전 변경(루트·apps/desktop `package.json`, `Cargo.toml`, `.release-please-manifest.json`)이 들어 있다.
 3. 출시할 때가 되면 그 PR 을 머지한다.
 4. Actions 가 태그 `vX.Y.Z` 와 **드래프트** 릴리스(본문 = CHANGELOG)를 만들고, 이어서 `release.yml` 이 Mac·Windows 설치 파일과 `latest.json`(notes = 이번 버전 CHANGELOG)을 그 릴리스에 올린다.
-5. Releases 에서 드래프트의 설치 파일을 확인하고 **공개(Publish)** → 사용자 앱이 업데이트를 받는다.
+5. Releases 에서 드래프트의 설치 파일을 확인하고 **공개(Publish)** → 사용자 앱이 업데이트를 받는다. 사람이 확인할 항목과 순서는 [development.md 의 출시](development.md#5-출시).
 
 릴리스 제목은 **LOL.AIR X.Y.Z**(v 없음, 태그는 `vX.Y.Z`). release-please 경로는 `release-please.yml` 이 릴리스를 만든 뒤 제목을 바꾸고, 수동 경로는 `release.yml` 의 `releaseName` 이 정한다.
 
@@ -56,8 +56,8 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 �
 | 경로                             | 대상                                 |
 | -------------------------------- | ------------------------------------ |
 | GitHub Releases                  | Mac·Windows 공통, 자동 업데이트 원본 |
-| Homebrew tap                     | Mac                                  |
-| winget                           | Windows                              |
+| Homebrew tap                     | Mac (아직 안 함)                     |
+| winget                           | Windows (아직 안 함)                 |
 | `lol-air.devwoodie.com` (Vercel) | 소개·다운로드 페이지                 |
 
 ## 서명
@@ -74,21 +74,24 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 �
 - **키 백업 필수**: 비공개 키를 잃어버려 새 키로 바꾸면, 이미 설치된 앱은 새 서명을 믿지 못해 자동 업데이트가 안 된다(사용자가 새 버전을 직접 받아 다시 설치해야 함). 비공개 키 파일과 비밀번호를 안전한 곳 두 군데 이상에 보관한다.
 - 개발 빌드(`tauri dev`)와 공개 키가 비어 있는 빌드에서는 업데이트 플러그인을 붙이지 않는다(설정 정보에 "개발 버전").
 
-## 소개 페이지
+## 소개 페이지·검색 서버 (Vercel)
 
-`https://lol-air.devwoodie.com` (apps/web, Vercel). 다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 1시간 캐시)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 방문자 OS 버튼을 앞에·강조한다. 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
+`https://lol-air.devwoodie.com` (apps/web). Vercel 프로젝트의 Root Directory 는 `apps/web`. 환경 변수:
+
+| 이름                     | 값                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `RIOT_API_KEY`           | Riot 정식 키(승인 후). 없으면 검색 API 가 503 "검색 서버 설정이 아직 안 됐어요" |
+| `RIOT_API_BASE_OVERRIDE` | 비워 둔다(가짜 Riot 서버로 개발할 때만 로컬에서 씀)                             |
+
+다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 1시간 캐시)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 방문자 OS 버튼을 앞에·강조한다. 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
 
 ## 첫 실행 경고 안내
 
-OS 코드 서명이 없어서 처음 한 번 경고가 뜬다. 소개 페이지에 그림으로 안내한다(릴리스 본문에도 짧게).
+OS 코드 서명이 없어서 처음 한 번 경고가 뜬다. 소개 페이지·README·릴리스 본문에 짧게 안내한다.
 
-- Mac: 공증이 없어 "확인되지 않은 개발자" 경고 → 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기". 내려받은 미서명 앱이 "손상됨"으로 막히지 않도록 애드혹 서명(`signingIdentity: "-"`)을 한다.
-- Windows: SmartScreen "Windows의 PC 보호" → "추가 정보" → "실행".
+| OS      | 경고                               | 여는 방법                                                                                                            |
+| ------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Mac     | 공증이 없어 "확인되지 않은 개발자" | 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기", 또는 `xattr -dr com.apple.quarantine /Applications/LOL.AIR.app` |
+| Windows | SmartScreen "Windows의 PC 보호"    | "추가 정보" → "실행"                                                                                                 |
 
-Homebrew tap·winget 등록은 첫 출시 뒤에 한다.
-
-| OS             | 경고                   | 여는 방법                                         |
-| -------------- | ---------------------- | ------------------------------------------------- |
-| Mac            | "확인되지 않은 개발자" | 시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기 |
-| Windows        | SmartScreen            | "추가 정보" → "실행"                              |
-| Mac (Homebrew) | 없음                   | 설치 때 quarantine 속성 제거                      |
+내려받은 미서명 Mac 앱이 "손상됨"으로 막히지 않도록 애드혹 서명(`signingIdentity: "-"`)을 한다. Homebrew tap·winget 은 아직 등록하지 않았다(설치 때 quarantine 속성을 지워 경고 없이 열 수 있게 할 예정).

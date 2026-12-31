@@ -7,7 +7,7 @@
 
 ## 색
 
-대표 색은 **글래시어** `#b4ecf7`. 바탕은 보랏빛이 도는 어두운 회색. 토큰은 `apps/desktop/src/styles.css` 의 `@theme` 에 있다.
+대표 색은 **글래시어** `#b4ecf7`. 바탕은 보랏빛이 도는 어두운 회색. 토큰은 `apps/desktop/src/styles.css` 의 `@theme` 에 있고, 소개 페이지(`apps/web/app/globals.css`)도 같은 값을 쓴다.
 
 | 토큰                       | 값                    | 쓰임                       |
 | -------------------------- | --------------------- | -------------------------- |
@@ -34,12 +34,13 @@
 - 색: `LOL` 본문색 `#dfe1e8`, `.AIR` 글래시어 `#b4ecf7`. 단색이 필요하면 mono 파일
 - 글자는 윤곽선 SVG 로 쓴다 (폰트 설치 없이 어디서나 같은 모양)
 
-| 파일                                      | 내용                           |
-| ----------------------------------------- | ------------------------------ |
-| `packages/shared/brand/wordmark.svg`      | 글자 로고, 색 있음             |
-| `packages/shared/brand/wordmark-mono.svg` | 글자 로고, `currentColor`      |
-| `packages/shared/brand/lockup.svg`        | 한 줄 바람 아이콘 + 글자 로고  |
-| `packages/shared/src/brand.generated.ts`  | 앱 `Logo` 컴포넌트가 쓰는 path |
+| 파일                                      | 내용                                                        |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `packages/shared/brand/wordmark.svg`      | 글자 로고, 색 있음                                          |
+| `packages/shared/brand/wordmark-mono.svg` | 글자 로고, `currentColor`                                   |
+| `packages/shared/brand/lockup.svg`        | 한 줄 바람 아이콘 + 글자 로고                               |
+| `packages/shared/brand/lockup-light.svg`  | 같은 로크업, 밝은 바탕용 단색(`#1c1c21`) — README 밝은 테마 |
+| `packages/shared/src/brand.generated.ts`  | 앱 `Logo` 컴포넌트가 쓰는 path                              |
 
 재생성: `pnpm logo` (`scripts/build-logo.mjs`). 폰트는 node_modules 의 `@fontsource/exo-2`·`pretendard`(둘 다 OFL)에서 읽고 레포에는 넣지 않는다.
 

@@ -5,7 +5,8 @@
 // - 결과물
 //   packages/shared/brand/wordmark.svg       색 있는 글자 로고 (LOL 본문색 / .AIR 글래시어)
 //   packages/shared/brand/wordmark-mono.svg  단색 글자 로고 (currentColor)
-//   packages/shared/brand/lockup.svg         한 줄 바람 아이콘 + 글자 로고
+//   packages/shared/brand/lockup.svg         한 줄 바람 아이콘 + 글자 로고 (어두운 바탕용)
+//   packages/shared/brand/lockup-light.svg   같은 로크업, 밝은 바탕용 단색(바탕색 #1c1c21) — README 밝은 테마
 //   packages/shared/src/brand.generated.ts   위 path 데이터 (앱 Logo 컴포넌트가 사용)
 //   apps/web/lib/og-image.generated.ts       OG 이미지 SVG (data URI)
 //   docs/brand/og-preview.png                OG 이미지 미리보기 PNG
@@ -120,21 +121,28 @@ function wordmarkSvg(wordmark, colors) {
 `;
 }
 
-function lockupGroup(wordmark, lockup) {
-  return `<g transform="${lockup.glyphTransform}">${windPathElement(COLOR.accent)}</g>
+function lockupGroup(
+  wordmark,
+  lockup,
+  colors = { wind: COLOR.accent, lol: COLOR.text, air: COLOR.accent },
+) {
+  return `<g transform="${lockup.glyphTransform}">${windPathElement(colors.wind)}</g>
   <g transform="${lockup.wordmarkTransform}">
-    <path fill="${COLOR.text}" d="${wordmark.d.lol}"/>
-    <path fill="${COLOR.accent}" d="${wordmark.d.air}"/>
+    <path fill="${colors.lol}" d="${wordmark.d.lol}"/>
+    <path fill="${colors.air}" d="${wordmark.d.air}"/>
   </g>`;
 }
 
-function lockupSvg(wordmark, lockup) {
+function lockupSvg(wordmark, lockup, colors) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lockup.width} ${lockup.height}" width="${round(lockup.width / 10)}" height="${round(lockup.height / 10)}">
   <title>LOL.AIR</title>
-  ${lockupGroup(wordmark, lockup)}
+  ${lockupGroup(wordmark, lockup, colors)}
 </svg>
 `;
 }
+
+/** 밝은 바탕용: 글래시어는 흰 바탕에서 잘 안 보여 앱 바탕색 한 가지로 */
+const LIGHT_MONO = { wind: "#1c1c21", lol: "#1c1c21", air: "#1c1c21" };
 
 /** 가운데 정렬한 한 줄 글자를 path 로 */
 function centeredText(font, text, size, baseline, centerX) {
@@ -259,6 +267,7 @@ async function main() {
       wordmarkSvg(wordmark, { lol: "currentColor", air: "currentColor" }),
     ),
     write("packages/shared/brand/lockup.svg", lockupSvg(wordmark, lockup)),
+    write("packages/shared/brand/lockup-light.svg", lockupSvg(wordmark, lockup, LIGHT_MONO)),
     write("packages/shared/src/brand.generated.ts", generatedTs(wordmark, lockup)),
     write("apps/web/lib/og-image.generated.ts", ogTs(og)),
     write("docs/brand/og-preview.png", ogPng),

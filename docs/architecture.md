@@ -5,16 +5,26 @@
 ```
 lol-air/
 ├─ apps/
-│  ├─ desktop/          Tauri 2 앱
-│  │  ├─ src/           React 화면
-│  │  └─ src-tauri/
-│  │     └─ src/
-│  │        ├─ lcu/       LCU 연결·HTTP·웹소켓
-│  │        ├─ live/      Live Client Data API
-│  │        └─ commands/  화면에서 부르는 Tauri 명령
-│  └─ web/              Next.js (소개 페이지 + /api)
+│  ├─ desktop/            Tauri 2 앱
+│  │  ├─ src/             React 화면 (features/: home·search·champion·matches·settings·update·navigation …)
+│  │  └─ src-tauri/src/
+│  │     ├─ lcu/          LCU 연결·HTTP·웹소켓
+│  │     ├─ matchmaking/  수락 창·자동 수락·게임 잡힘 알림
+│  │     ├─ runes/        추천 룬·룬 자동 적용·룬 구조
+│  │     ├─ spells/       점멸 위치
+│  │     ├─ champion/     선택 챔피언(챔피언 정보·추천 아이템)
+│  │     ├─ matches/      내 전적
+│  │     ├─ search/       소환사 검색(검색 서버 요청·SQLite 캐시)
+│  │     ├─ tray/         트레이·창 숨김
+│  │     ├─ updater/      자동 업데이트
+│  │     ├─ autostart.rs  로그인 시 자동 실행
+│  │     ├─ settings/     설정 저장(settings.json)
+│  │     ├─ live/         Live Client Data API (자리만)
+│  │     └─ commands/     화면에서 부르는 Tauri 명령
+│  └─ web/                Next.js (소개 페이지 + /api 검색 서버), Vercel
 ├─ packages/
-│  └─ shared/           @lol-air/shared — 공용 타입·zod 스키마
+│  └─ shared/             @lol-air/shared — 공용 타입·zod 스키마·브랜드 path
+├─ scripts/               mock-lcu(가짜 롤 클라이언트), mock-riot(가짜 Riot 서버), build-logo, bump-version
 └─ docs/
 ```
 
@@ -86,7 +96,7 @@ Tauri 이벤트·명령
 | `POST /lol-perks/v1/pages`, `PUT /lol-perks/v1/pages/{id}`                               | `{ name, primaryStyleId, subStyleId, selectedPerkIds(9), current: true }` (PUT 은 id 포함)                                                                                               |
 | `PUT /lol-perks/v1/currentpage`                                                          | 본문은 페이지 id                                                                                                                                                                         |
 | `GET /lol-patch/v1/game-version`                                                         | 클라이언트 버전 문자열("16.24.735.1234" 모양, 확인 필요) → 앞 두 자리                                                                                                                    |
-| `GET /lol-game-data/assets/v1/champions/{id}.json`                                       | name·title·alias·squarePortraitPath·passive·spells[](spellKey·name·description·abilityIconPath)                                                                                          |
+| `GET /lol-game-data/assets/v1/champions/{id}.json`                                       | name·title·alias·squarePortraitPath·passive·spells[] (spellKey·name·description·abilityIconPath)                                                                                         |
 | `GET /lol-game-data/assets/v1/items.json`                                                | 아이템 id·name·iconPath (클라이언트 언어)                                                                                                                                                |
 | `GET /lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19` | `games.games[]`: gameId·gameCreation(ms)·gameDuration(초)·queueId·participants[]·participantIdentities[]. 참가자는 나 하나만 온다고 알려짐 — puuid 로 내 칸을 찾고 없으면 첫 참가자      |
 | `GET /lol-match-history/v1/games/{gameId}`                                               | 10명 participants(teamId·championId·spell1Id/2Id·stats) + participantIdentities(player.gameName·tagLine 또는 예전 summonerName, puuid) + teams[{ teamId, win: "Win"\|"Fail" 또는 bool }] |
@@ -204,16 +214,16 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 
 ## 캐시 전략
 
-| 데이터         | 서버(CDN)                | 앱(SQLite)                 |
-| -------------- | ------------------------ | -------------------------- |
-| 끝난 경기 상세 | 길게 (불변, 10명이 공유) | 영구 저장                  |
-| 경기 ID 목록   | 짧게                     | 저장 후 새 ID 만 상세 요청 |
-| 계정·소환사    | 짧게                     | 짧게                       |
-| 랭크(티어·LP)  | 짧게                     | 짧게                       |
+| 데이터         | 서버(Vercel CDN)                 | 앱                                                           |
+| -------------- | -------------------------------- | ------------------------------------------------------------ |
+| 끝난 경기 상세 | 1년(`immutable`, 10명이 공유)    | SQLite 영구 저장 + 화면 메모리(앱 실행 중)                   |
+| 경기 ID 목록   | 1분                              | 화면 메모리 5분(앱 실행 중 유지, "더 보기"로 받은 묶음 포함) |
+| 소환사·랭크    | 1분, 그 뒤 5분은 옛 값 주며 갱신 | 화면 메모리 5분, 검색 화면의 새로고침 버튼으로 바로 다시     |
 
 - 처음 10판만 상세를 불러오고 "더 보기"로 10판씩.
-- 앱 SQLite(`앱 데이터 폴더/search-cache.sqlite`, 표 `search_matches`)는 matchId 별로 서버가 준 경기를 저장한다. 다시 보면 서버에 묻지 않는다. 못 열면 메모리 캐시로 동작한다. 소환사·목록은 화면 메모리 캐시(TanStack Query, 1분).
-- Riot 이 429 를 주면 `Retry-After` 만큼 기다린다.
+- 앱 SQLite(`앱 데이터 폴더/search-cache.sqlite`, 표 `search_matches`)는 matchId 별로 서버가 준 경기를 저장한다. 다시 보면 서버에 묻지 않는다. 못 열면 메모리 캐시로 동작한다.
+- 검색 화면 상태(입력·지금 소환사·이전 소환사·펼친 경기·스크롤)는 앱 실행 중에만 기억한다(껐다 켜면 처음부터, 최근 검색 목록만 저장).
+- Riot 이 429 를 주면 서버가 `Retry-After` 를 그대로 넘기고, 앱은 "잠시 후 다시 시도해 주세요"를 보여 준다.
 - 서버 DB 는 1차에 두지 않는다. 호출 제한에 걸리면 2차에 검토.
 
 ## 키 위치
@@ -221,7 +231,7 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 | 키                            | 위치                                                              | 절대 두지 않는 곳               |
 | ----------------------------- | ----------------------------------------------------------------- | ------------------------------- |
 | Riot API 키                   | Vercel 환경 변수 `RIOT_API_KEY` (개발 중엔 `apps/web/.env.local`) | 코드, Git, 데스크톱 앱 바이너리 |
-| Tauri 업데이트 서명 비공개 키 | GitHub Secrets                                                    | 레포                            |
+| Tauri 업데이트 서명 비공개 키 | 만든 컴퓨터의 `~/.tauri/lol-air.key`(백업) + GitHub Secrets       | 레포                            |
 | LCU 토큰                      | 실행 중 메모리 (lockfile 에서 읽음)                               | 디스크 저장·로그                |
 
-`.env*` 는 `.gitignore` 에 넣고, 값을 비운 `.env.example` 만 커밋한다.
+`.env*` 는 `.gitignore` 에 넣고, 값을 비운 `.env.example` 만 커밋한다. 비밀값 다루는 법은 [development.md](development.md#3-비밀값).

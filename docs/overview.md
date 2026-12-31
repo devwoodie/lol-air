@@ -10,6 +10,13 @@
 - 이름 뜻: 맥북 에어처럼 '가벼움'
 - 주소: `lol-air.devwoodie.com` — 소개·다운로드 페이지와 소환사 검색 API(`/api/...`)
 
+## 지금 상태
+
+- **1.0.x 출시**: Mac(유니버설)·Windows 설치 파일, 자동 업데이트. 내려받기는 [GitHub Releases](https://github.com/devwoodie/lol-air/releases/latest)와 소개 페이지 [lol-air.devwoodie.com](https://lol-air.devwoodie.com)
+- 로컬 기능(롤 클라이언트 연결·자동 수락·룬·선택 챔피언·내 전적·트레이·자동 실행·자동 업데이트)은 모두 동작한다
+- **소환사 검색**은 개발 빌드에서만 켜져 있고, Riot 정식(Production) 키 승인을 기다린다([riot-policy](riot-policy.md))
+- 기능별 상태는 [features-v1](features-v1.md), 다음 할 일은 [roadmap](roadmap.md)
+
 ## 왜
 
 OP.GG 데스크톱 앱은 무겁고 여러 게임을 함께 다룬다. LOL.AIR 는 **롤만, 가볍게, 예쁘게** 만든다.
@@ -29,6 +36,8 @@ OP.GG(데스크톱 앱, 룬 자동 적용), LOL.PS, DEEPLOL, 포로지지, U.GG,
 
 ## 정해 둔 것
 
+- 한 줄 문구: "가볍게 켜 두는 롤 보조 프로그램". 대표 색 글래시어 `#b4ecf7`, 글꼴 Pretendard, 로고 Exo 2 ([brand](brand.md))
+- 문구 말투: 해요체, 조사는 붙여 쓴다
 - 룬 페이지 이름: `LOL.AIR 챔피언이름` (예: `LOL.AIR 아리`)
 - 비용 0원: Riot API 키 무료, Vercel 무료 플랜, 공개 레포의 GitHub Actions 무료, 도메인은 이미 보유
 - 앱 안과 소개 페이지에 비보증 문구를 영어·한국어로 표시 ([README](../README.md#고지) 참고)
