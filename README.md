@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/devwoodie/lol-air/releases/latest"><img src="https://img.shields.io/github/v/release/devwoodie/lol-air?label=%EB%B2%84%EC%A0%84&color=b4ecf7&labelColor=26262e" alt="최신 버전" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/devwoodie/lol-air?label=%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4&color=b4ecf7&labelColor=26262e" alt="라이선스" /></a>
   <a href="https://github.com/devwoodie/lol-air/actions/workflows/ci.yml"><img src="https://github.com/devwoodie/lol-air/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
