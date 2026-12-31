@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/devwoodie/lol-air/compare/v1.0.1...v1.1.0) (2026-12-31)
+
+
+### 새 기능
+
+* 설정에서 업데이트 내역 보기 ([0a4f75b](https://github.com/devwoodie/lol-air/commit/0a4f75b8472b2e4a817598beee873c3a197c4033))
+
 ## [1.0.1](https://github.com/devwoodie/lol-air/compare/v1.0.0...v1.0.1) (2026-12-31)
 
 
