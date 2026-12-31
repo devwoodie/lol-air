@@ -3,6 +3,8 @@
 
 pub mod text;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -24,6 +26,7 @@ const MENU_OPEN: &str = "open";
 const MENU_AUTO_ACCEPT: &str = "auto-accept";
 const MENU_RUNE_AUTO_APPLY: &str = "rune-auto-apply";
 const MENU_QUIT: &str = "quit";
+const MENU_INSTALL_UPDATE: &str = "install-update";
 
 const MACOS: bool = cfg!(target_os = "macos");
 
@@ -33,9 +36,34 @@ const APP_ICON: &[u8] = include_bytes!("../../icons/32x32.png");
 
 /// 나중에 문구·체크를 바꿀 메뉴 항목
 pub struct TrayMenu {
+    menu: Menu<Wry>,
     status: MenuItem<Wry>,
     auto_accept: CheckMenuItem<Wry>,
     rune_auto_apply: CheckMenuItem<Wry>,
+    /// 업데이트가 준비되면 "종료" 위에 끼워 넣는다
+    install_update: MenuItem<Wry>,
+    install_update_shown: AtomicBool,
+}
+
+/// 업데이트가 준비되면 "업데이트 설치 후 다시 시작 (v0.2.0)" 항목을 "종료" 위에 한 번 넣는다
+pub fn show_update_item(app: &AppHandle, version: &str) {
+    let Some(tray) = app.try_state::<TrayMenu>() else {
+        return;
+    };
+    let _ = tray
+        .install_update
+        .set_text(format!("업데이트 설치 후 다시 시작 ({version})"));
+    if tray.install_update_shown.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // 마지막 항목이 "종료"
+    let position = tray
+        .menu
+        .items()
+        .map(|items| items.len())
+        .unwrap_or(1)
+        .saturating_sub(1);
+    let _ = tray.menu.insert(&tray.install_update, position);
 }
 
 /// 메인 창을 보이고 앞으로 (트레이 "열기", Windows 왼쪽 클릭, Dock 다시 열기, 두 번째 실행)
@@ -93,6 +121,13 @@ pub fn setup(app: &App) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let quit = MenuItem::with_id(handle, MENU_QUIT, "종료", true, None::<&str>)?;
+    let install_update = MenuItem::with_id(
+        handle,
+        MENU_INSTALL_UPDATE,
+        "업데이트 설치 후 다시 시작",
+        true,
+        None::<&str>,
+    )?;
     let menu = Menu::with_items(
         handle,
         &[
@@ -123,9 +158,12 @@ pub fn setup(app: &App) -> tauri::Result<()> {
         .build(app)?;
 
     app.manage(TrayMenu {
+        menu,
         status,
         auto_accept,
         rune_auto_apply,
+        install_update,
+        install_update_shown: AtomicBool::new(false),
     });
     tauri::async_runtime::spawn(refresh(handle.clone()));
     Ok(())
@@ -148,7 +186,21 @@ fn on_tray_icon_event(tray: &TrayIcon<Wry>, event: TrayIconEvent) {
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         MENU_OPEN => show_main_window(app),
-        MENU_QUIT => app.exit(0),
+        MENU_QUIT => {
+            // 받아 둔 업데이트가 있고 게임 중이 아니면 설치하고 끝낸다
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                crate::updater::install_on_quit(&app).await;
+                app.exit(0);
+            });
+        }
+        MENU_INSTALL_UPDATE => {
+            // 메뉴에서 직접 고른 것이라 게임 중이어도 진행
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = crate::updater::install_and_restart(&app, true).await;
+            });
+        }
         MENU_AUTO_ACCEPT => toggle(app, Toggle::AutoAccept),
         MENU_RUNE_AUTO_APPLY => toggle(app, Toggle::RuneAutoApply),
         _ => {}

@@ -24,6 +24,7 @@ use crate::search::names::CDRAGON_KO_KR;
 use crate::search::state::{SearchState, match_detail, match_page};
 use crate::settings::model::{Settings, SettingsError, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
+use crate::updater::{self, UpdateError, UpdateState, UpdateView};
 
 #[tauri::command]
 pub async fn lcu_status(state: State<'_, LcuState>) -> Result<ConnectionStatus, LcuError> {
@@ -243,4 +244,26 @@ pub fn get_autostart(app: AppHandle) -> AutostartState {
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<AutostartState, AutostartError> {
     autostart::set(&app, enabled)
+}
+
+/// 업데이트 상태 (꺼짐·확인 중·준비된 버전·최신)
+#[tauri::command]
+pub async fn get_update_status(updates: State<'_, UpdateState>) -> Result<UpdateView, UpdateError> {
+    Ok(updates.view().await)
+}
+
+/// 지금 확인 (새 버전이면 내려받기까지). 꺼져 있으면 그대로 상태만
+#[tauri::command]
+pub async fn check_for_update(
+    app: AppHandle,
+    updates: State<'_, UpdateState>,
+) -> Result<UpdateView, UpdateError> {
+    updater::check_and_download(&app).await;
+    Ok(updates.view().await)
+}
+
+/// 설치 후 다시 시작. 게임 중이면 force 없이는 inGame
+#[tauri::command]
+pub async fn install_update(app: AppHandle, force: bool) -> Result<(), UpdateError> {
+    updater::install_and_restart(&app, force).await
 }

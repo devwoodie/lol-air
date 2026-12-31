@@ -195,6 +195,13 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 - 두 번 실행 방지: `tauri-plugin-single-instance`. 이미 켜져 있으면 기존 창을 보여 주고 새 실행은 끝난다.
 - 숨긴 창의 효과음(Web Audio)은 **확인 필요**. 게임 잡힘은 Rust 가 시스템 소리가 있는 데스크톱 알림을 보내므로 숨김 상태에서도 소리는 난다.
 
+### 4. 자동 업데이트 (`src-tauri/src/updater`, `src/features/update`)
+
+- `tauri-plugin-updater` 를 얇게 감싼다. 릴리스 빌드이고 `plugins.updater.pubkey` 가 있을 때만 플러그인을 붙인다(`updater_enabled`).
+- 시작 30초 뒤 + 6시간마다 확인 → 새 버전이면 `download` 만(설치 안 함) → "준비됨"(`updater://changed`): 본문 오른쪽 아래 떠 있는 작은 알림("새 버전 v0.2.0 · 다시 시작해서 업데이트 / 나중에" — 나중에는 이번 실행 동안만 숨김, 화면 배치를 밀지 않으려고 떠 있는 형태), 트레이 메뉴에 "업데이트 설치 후 다시 시작 (v0.2.0)"(종료 위에 끼워 넣음), 설정 정보 "새 버전 v0.2.0 있음" + "업데이트"(최신이면 "최신 버전이에요", 수동 "업데이트 확인").
+- 바쁜 게임 단계(ReadyCheck·ChampSelect·GameStart·InProgress·Reconnect·WaitingForStats·PreEndOfGame, LCU 에서 그때 읽음): 준비 알림을 미뤘다가 gameflow 이벤트로 게임이 끝나면 한 번 보낸다. 화면의 "다시 시작"은 `install_update(force: false)` 가 `inGame` 으로 막고 화면이 "게임이 끝난 뒤에 업데이트할게요 · 그래도 지금 업데이트"로 한 번 더 묻는다. 트레이 종료 시 설치도 바쁠 때는 하지 않는다.
+- 트레이 "종료" 시 설치는 Windows 에서 설치 프로그램을 띄우고 앱을 끝내므로 `restart_after_install(false)` 로 다시 켜지지 않게 한다(실제 동작은 릴리스 빌드로 **확인 필요**).
+
 ## 캐시 전략
 
 | 데이터         | 서버(CDN)                | 앱(SQLite)                 |

@@ -7,7 +7,6 @@ import { useNavigationStore } from "./features/navigation/store";
 import { DEFAULT_SETTINGS } from "@lol-air/shared";
 import { DETAIL, match } from "./features/matches/fixtures";
 import {
-  appVersion,
   championApi,
   gameVersion,
   lcu,
@@ -34,7 +33,18 @@ vi.mock("./lib/tauri", () => ({
   },
   onLcuStatus: vi.fn(),
   onLcuEvent: vi.fn(),
-  appVersion: vi.fn(),
+  updaterApi: {
+    status: vi.fn(async () => ({
+      enabled: false,
+      currentVersion: "0.1.0",
+      readyVersion: null,
+      checking: false,
+      upToDate: false,
+    })),
+    check: vi.fn(),
+    install: vi.fn(),
+  },
+  onUpdateChanged: vi.fn(() => () => {}),
   settingsApi: { get: vi.fn(), update: vi.fn() },
   onSettingsChanged: vi.fn(),
   onReadyCheck: vi.fn(),
@@ -237,7 +247,6 @@ function renderApp() {
 beforeEach(() => {
   useConnectionStore.getState().reset();
   useNavigationStore.getState().reset();
-  vi.mocked(appVersion).mockResolvedValue("0.1.0");
   vi.mocked(gameVersion).mockResolvedValue({ version: "16.24", latest: false });
   vi.mocked(onReadyCheck).mockImplementation((handler) => {
     emitReadyCheck = handler;

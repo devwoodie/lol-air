@@ -55,6 +55,7 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
             GAMEFLOW_PHASE_URI => {
                 handle_gameflow_phase(&app, &event.data).await;
                 handle_matches_phase(&app, &event.data).await;
+                crate::updater::on_gameflow_phase(&app, &event.data).await;
                 app.emit(LCU_EVENT, event)?;
             }
             uri if uri.starts_with(MATCH_HISTORY_URI_PREFIX) => {

@@ -1,4 +1,3 @@
-import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { SettingsPatch } from "@lol-air/shared";
@@ -66,6 +65,17 @@ export const autostartApi = {
   set: (enabled: boolean) => invoke<unknown>("set_autostart", { enabled }),
 };
 
+export const UPDATE_CHANGED_EVENT = "updater://changed";
+
+/** 자동 업데이트 (확인·내려받기는 Rust 가 알아서, 설치는 사용자가 누를 때) */
+export const updaterApi = {
+  status: () => invoke<unknown>("get_update_status"),
+  /** 지금 확인 (새 버전이면 내려받기까지) */
+  check: () => invoke<unknown>("check_for_update"),
+  /** 설치 후 다시 시작. 게임 중이면 force 없이는 { kind: "inGame" } */
+  install: (force: boolean) => invoke<unknown>("install_update", { force }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
@@ -74,11 +84,6 @@ export const settingsApi = {
 /** 롤 패치 버전 (연결돼 있으면 클라이언트, 아니면 Data Dragon 최신). 못 받으면 null */
 export function gameVersion(): Promise<unknown> {
   return invoke<unknown>("get_game_version");
-}
-
-/** 앱 버전 (tauri.conf.json 의 version) */
-export function appVersion(): Promise<string> {
-  return getVersion();
 }
 
 type Unsubscribe = () => void;
@@ -128,4 +133,8 @@ export function onRunesApplied(handler: (payload: unknown) => void): Unsubscribe
 /** 게임이 끝나 전적이 바뀌었을 수 있음 */
 export function onMatchesChanged(handler: (payload: unknown) => void): Unsubscribe {
   return subscribe(MATCHES_CHANGED_EVENT, handler);
+}
+
+export function onUpdateChanged(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(UPDATE_CHANGED_EVENT, handler);
 }

@@ -1,5 +1,6 @@
 import { useEffect, type ComponentType } from "react";
 import { TitleBar } from "./components/TitleBar";
+import { UpdateNotice } from "./features/update/UpdateNotice";
 import { ChampionPage } from "./features/champion/ChampionPage";
 import { useSelectedChampionSync } from "./features/champion/useSelectedChampionSync";
 import { primeAudio } from "./lib/chime";
@@ -49,9 +50,12 @@ function App() {
       <TitleBar />
       <div className="flex min-h-0 flex-1">
         <SideNav />
-        <main className="min-w-0 flex-1 overflow-y-auto bg-air-bg">
-          <CurrentPage />
-        </main>
+        <div className="relative flex min-w-0 flex-1">
+          <main className="min-w-0 flex-1 overflow-y-auto bg-air-bg">
+            <CurrentPage />
+          </main>
+          <UpdateNotice />
+        </div>
       </div>
     </div>
   );

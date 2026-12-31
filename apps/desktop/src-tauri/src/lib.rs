@@ -13,6 +13,7 @@ mod search;
 mod settings;
 mod spells;
 mod tray;
+mod updater;
 
 use champion::state::ChampionState;
 use lcu::watcher::{LcuState, watch};
@@ -24,7 +25,24 @@ use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    // 업데이트는 릴리스 빌드이고 tauri.conf.json plugins.updater.pubkey 가 있을 때만 켠다
+    let pubkey = context
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|updater| updater.get("pubkey"))
+        .and_then(|pubkey| pubkey.as_str())
+        .unwrap_or_default();
+    let updates = updater::policy::updater_enabled(pubkey, cfg!(debug_assertions));
+    let builder = tauri::Builder::default();
+    let builder = if updates {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
+    builder
         // 두 번 실행하면 새로 띄우지 않고 이미 켜진 창을 보여 준다 (플러그인 중 가장 먼저)
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // 이미 켜져 있을 때 사용자가 다시 열면 창을 보여 준다 (자동 실행이 겹친 경우는 그대로)
@@ -43,9 +61,14 @@ pub fn run() {
         .manage(ChampionState::default())
         .manage(MatchesState::default())
         .manage(SearchState::default())
-        .setup(|app| {
+        .setup(move |app| {
             app.manage(SettingsState::load(app.handle())?);
+            app.manage(updater::UpdateState::new(
+                updates,
+                app.package_info().version.to_string(),
+            ));
             tray::setup(app)?;
+            updater::spawn_checks(app.handle().clone());
             // 백엔드(LCU 감시 → 자동 수락·룬·알림)는 창과 상관없이 늘 시작한다
             tauri::async_runtime::spawn(watch(app.handle().clone()));
             // 창은 숨긴 채 만들어지고(tauri.conf.json visible false), 직접 켰을 때만 보인다.
@@ -81,8 +104,11 @@ pub fn run() {
             commands::search_match_detail,
             commands::get_autostart,
             commands::set_autostart,
+            commands::get_update_status,
+            commands::check_for_update,
+            commands::install_update,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             // Mac: 창을 숨긴 채 Dock 아이콘을 누르면 다시 보인다
