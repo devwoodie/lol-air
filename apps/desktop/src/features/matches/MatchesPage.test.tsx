@@ -3,8 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { matchesApi, onMatchesChanged } from "../../lib/tauri";
 import { useConnectionStore } from "../connection/store";
 import { DETAIL, match } from "./fixtures";
+import { searchConfig } from "../../lib/search-config";
+import { useNavigationStore } from "../navigation/store";
 import { useKnownPlayersStore } from "../search/known-players";
 import { MatchesPage } from "./MatchesPage";
+
+vi.mock("../../lib/search-config", () => ({ searchConfig: vi.fn() }));
 
 vi.mock("../../lib/tauri", () => ({
   matchesApi: { recent: vi.fn(), detail: vi.fn() },
@@ -60,6 +64,8 @@ beforeEach(() => {
     return () => {};
   });
   useConnectionStore.setState({ status: "connected" });
+  vi.mocked(searchConfig).mockReturnValue({ enabled: true, apiBase: "http://localhost:3900" });
+  useNavigationStore.getState().reset();
 });
 
 afterEach(() => {
@@ -175,6 +181,31 @@ describe("전적 목록", () => {
     expect(players.some((p) => p.riotId.startsWith("Hide on bush"))).toBe(false);
     // 태그 없는 사람(예전 소환사 이름)은 빼고
     expect(players.some((p) => p.riotId.startsWith("플레이어1#"))).toBe(false);
+  });
+
+  it("상세의 이름#태그를 누르면 소환사 검색으로 (태그 없는 사람·나는 글자 그대로)", async () => {
+    renderPage();
+    await screen.findByRole("list", { name: "최근 경기" });
+    fireEvent.click(rowButton(0));
+    const [ours] = await within(rows()[0] as HTMLElement).findAllByRole("table");
+    // 태그 없는 사람(예전 이름)과 나(Hide on bush)는 버튼이 아니다
+    expect(within(ours as HTMLElement).queryByRole("button", { name: /플레이어1/ })).toBeNull();
+    expect(within(ours as HTMLElement).queryByRole("button", { name: /Hide on bush/ })).toBeNull();
+    fireEvent.click(within(ours as HTMLElement).getByRole("button", { name: "플레이어2#KR1" }));
+    expect(useNavigationStore.getState()).toMatchObject({
+      page: "search",
+      pendingSearch: "플레이어2#KR1",
+    });
+  });
+
+  it("검색이 꺼진 빌드(배포 앱)에서는 이름이 버튼이 아니다", async () => {
+    vi.mocked(searchConfig).mockReturnValue({ enabled: false, apiBase: "" });
+    renderPage();
+    await screen.findByRole("list", { name: "최근 경기" });
+    fireEvent.click(rowButton(0));
+    const [ours] = await within(rows()[0] as HTMLElement).findAllByRole("table");
+    expect(within(ours as HTMLElement).getByText("플레이어2#KR1")).toBeInTheDocument();
+    expect(within(ours as HTMLElement).queryByRole("button", { name: "플레이어2#KR1" })).toBeNull();
   });
 
   it("상세를 못 불러오면 그 자리에 안내", async () => {

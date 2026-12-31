@@ -2,6 +2,8 @@ import type { MatchDetail, MatchResult, PlayerRow, TeamView } from "@lol-air/sha
 import { useEffect } from "react";
 import { RemoteImage } from "../../components/RemoteImage";
 import { championIconUrl } from "../../lib/cdragon";
+import { searchConfig } from "../../lib/search-config";
+import { useNavigationStore } from "../navigation/store";
 import { ItemSlots } from "./ItemSlots";
 import { RESULT_LABEL } from "./result";
 import { playersFromDetail, useKnownPlayersStore, type KnownSource } from "../search/known-players";
@@ -40,6 +42,33 @@ function DamageBar({ damage, max }: { damage: number; max: number }) {
   );
 }
 
+/**
+ * 이름: 검색이 켜져 있고 Riot ID(태그)가 있는 다른 사람이면 누르면 그 소환사로 검색한다.
+ * 나(그 화면의 주인)·태그 없는 예전 이름·검색이 꺼진 배포 앱에서는 글자만.
+ */
+function PlayerName({ player, name }: { player: PlayerRow; name: string }) {
+  const openSearch = useNavigationStore((state) => state.openSearch);
+  const searchable =
+    searchConfig().enabled && !player.me && Boolean(player.tag) && Boolean(player.name);
+  if (!searchable) {
+    return (
+      <span className={`truncate ${player.me ? "font-semibold text-air-text" : "text-air-muted"}`}>
+        {name || "-"}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      title="소환사 검색"
+      onClick={() => openSearch(name)}
+      className="truncate text-left text-air-muted underline-offset-2 hover:text-air-accent hover:underline focus-visible:outline-2 focus-visible:outline-air-accent"
+    >
+      {name}
+    </button>
+  );
+}
+
 function Player({ player, maxDamage }: { player: PlayerRow; maxDamage: number }) {
   const name = player.tag ? `${player.name}#${player.tag}` : player.name;
   return (
@@ -56,11 +85,7 @@ function Player({ player, maxDamage }: { player: PlayerRow; maxDamage: number })
               {player.championLevel}
             </span>
           </span>
-          <span
-            className={`truncate ${player.me ? "font-semibold text-air-text" : "text-air-muted"}`}
-          >
-            {name || "-"}
-          </span>
+          <PlayerName player={player} name={name} />
         </div>
       </td>
       <td className="px-1 py-1 whitespace-nowrap tabular-nums">
