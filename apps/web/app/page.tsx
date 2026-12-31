@@ -30,20 +30,21 @@ export default async function Home() {
   const release = await getLatestRelease();
   return (
     <>
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-        <SiteLogo className="h-5" />
+      <header className="page-gutter mx-auto flex w-full max-w-5xl items-center justify-between gap-3 py-4">
+        <SiteLogo className="h-4 sm:h-5" />
         <GitHubLink />
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
+      <main className="page-gutter mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-10 pt-4 pb-12 sm:gap-14 sm:pt-10 lg:gap-16 lg:pt-14">
         <section
           aria-labelledby="hero"
-          className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]"
+          data-testid="hero"
+          className="grid min-w-0 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10"
         >
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
             <h1
               id="hero"
-              className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl"
+              className="text-[clamp(1.75rem,6.5vw,2.5rem)] leading-tight font-semibold tracking-tight"
             >
               가볍게 켜 두는
               <br />롤 보조 프로그램
@@ -56,7 +57,9 @@ export default async function Home() {
               {release && <>v{release.version} · </>}Mac(M칩·인텔) · Windows 10 이상 · 무료
             </p>
           </div>
-          <AppPreview />
+          <div className="min-w-0">
+            <AppPreview />
+          </div>
         </section>
 
         <Features />
@@ -65,9 +68,11 @@ export default async function Home() {
       </main>
 
       <footer className="bg-air-side">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-8 text-[12px] leading-relaxed text-air-faint sm:px-6">
+        <div className="page-gutter mx-auto flex w-full max-w-5xl flex-col gap-3 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-[12px] leading-relaxed text-air-faint">
           <p>{DISCLAIMER_KO}</p>
-          <p lang="en">{DISCLAIMER_EN}</p>
+          <p lang="en" className="[overflow-wrap:anywhere]">
+            {DISCLAIMER_EN}
+          </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-air-muted">
             <span>© {COPYRIGHT_YEAR} LOL.AIR</span>
             {release && <span>v{release.version}</span>}

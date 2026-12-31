@@ -20,6 +20,9 @@
 body {
   background: var(--color-air-bg);
   color: var(--color-air-text);
+  /* 한국어는 어절 단위로 줄바꿈("있 / 어요" 처럼 끊기지 않게). 넘치는 긴 단어만 잘라 넘김 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   font-family:
     "Pretendard Variable",
     Pretendard,
@@ -35,4 +38,22 @@ body {
   summary {
     cursor: pointer;
   }
+}
+
+/* 좌우 여백: 휴대폰 16px, 640px 이상 24px. 노치(안전 영역)가 더 크면 그만큼 */
+.page-gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .page-gutter {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+/* 마지막 안전장치: 어떤 요소도 페이지 가로 스크롤을 만들지 않게 (sticky 를 깨지 않는 clip) */
+html,
+body {
+  overflow-x: clip;
 }

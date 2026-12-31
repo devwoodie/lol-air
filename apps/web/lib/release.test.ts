@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RELEASES_PAGE, detectOs, downloadButtons, parseLatestRelease } from "./release";
+import {
+  RELEASES_PAGE,
+  detectOs,
+  downloadButtons,
+  parseLatestRelease,
+  isMobileDevice,
+} from "./release";
 
 const GITHUB_LATEST = {
   tag_name: "v1.0.1",
@@ -94,5 +100,17 @@ describe("방문자 OS", () => {
     ["", "Windows", "windows"],
   ])("%s / %s → %s", (userAgent, platform, os) => {
     expect(detectOs(userAgent, platform)).toBe(os);
+  });
+});
+
+describe("휴대폰 판별 (PC에서 내려받으라는 안내)", () => {
+  it.each([
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148", false, true],
+    ["Mozilla/5.0 (Linux; Android 14) Mobile Safari", false, true],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", false, false],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false, false],
+    ["", true, true],
+  ])("%s (hint %s) → %s", (userAgent, hint, mobile) => {
+    expect(isMobileDevice(userAgent, hint)).toBe(mobile);
   });
 });

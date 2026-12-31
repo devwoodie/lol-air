@@ -70,3 +70,8 @@ export function detectOs(userAgent: string, platform = ""): Os {
   if (/Win/i.test(text)) return "windows";
   return "other";
 }
+
+/** 휴대폰·태블릿인지 (데스크톱 앱이라 여기서는 설치할 수 없다는 안내용). userAgentData.mobile 이 있으면 그것 */
+export function isMobileDevice(userAgent: string, mobileHint = false): boolean {
+  return mobileHint || /iPhone|iPad|iPod|Android|Mobile/i.test(userAgent);
+}

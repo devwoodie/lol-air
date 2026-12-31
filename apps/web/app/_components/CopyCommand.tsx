@@ -16,15 +16,15 @@ export function CopyCommand({ command }: { command: string }) {
     }
   };
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-air-side px-3 py-2">
-      <code className="min-w-0 flex-1 overflow-x-auto text-[12px] whitespace-nowrap text-air-text">
-        {command}
-      </code>
+    <div className="relative min-w-0 rounded-lg bg-air-side">
+      <pre className="overflow-x-auto py-2.5 pr-11 pl-3 text-[12px] leading-5 text-air-text [overflow-wrap:normal] [word-break:normal]">
+        <code>{command}</code>
+      </pre>
       <button
         type="button"
         onClick={() => void copy()}
         aria-label={copied ? "복사했어요" : "명령 복사"}
-        className="grid size-7 shrink-0 place-items-center rounded-md text-air-muted hover:bg-air-surface-2 hover:text-air-accent focus-visible:outline-2 focus-visible:outline-air-accent"
+        className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-md bg-air-side text-air-muted hover:bg-air-surface-2 hover:text-air-accent focus-visible:outline-2 focus-visible:outline-air-accent"
       >
         {copied ? (
           <Check className="size-3.5" aria-hidden />
