@@ -1,6 +1,6 @@
 /** 배포 검색 서버 (정식 키 승인 뒤 공개) */
 const PRODUCTION_API = "https://lol-air.devwoodie.com";
-const DEVELOPMENT_API = "http://localhost:3000";
+const DEVELOPMENT_API = "http://localhost:3900";
 
 export interface SearchConfig {
   /** 꺼져 있으면 "Riot 정식 API 키 승인 후 열려요" 빈 상태 */
@@ -11,7 +11,7 @@ export interface SearchConfig {
 
 /**
  * VITE_SEARCH_ENABLED (개발 기본 켜짐, 배포 기본 꺼짐), VITE_SEARCH_API_BASE
- * (개발 http://localhost:3000, 배포 https://lol-air.devwoodie.com). 키는 앱에 없다.
+ * (개발 http://localhost:3900, 배포 https://lol-air.devwoodie.com). 키는 앱에 없다.
  */
 export function searchConfig(): SearchConfig {
   const env = import.meta.env;

@@ -7,8 +7,8 @@ use serde_json::Value;
 use crate::matches::parse::{RawGame, RawIdentity, RawParticipant, RawPlayer, RawStats, RawTeam};
 use crate::matches::view::{Lookups, MatchDetail, MatchSummary, build_detail, build_summary};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SearchParticipant {
     pub puuid: String,
     pub game_name: String,
@@ -32,21 +32,27 @@ pub struct SearchParticipant {
     pub vision_score: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SearchTeam {
     pub team_id: i64,
     pub win: bool,
 }
 
-/// GET /api/match/{matchId} 응답 (packages/shared SearchMatchSchema 와 같은 모양)
+/// GET /api/match/{matchId} 응답 (packages/shared SearchMatchSchema 와 같은 모양).
+/// 필드가 빠져 있어도 기본값으로 읽는다 (예전에 저장한 캐시·서버 모양 변화 대비)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchMatch {
+    /// matchId·participants 가 없으면 우리 서버 응답이 아니다
     pub match_id: String,
+    #[serde(default)]
     pub started_at: i64,
+    #[serde(default)]
     pub duration_sec: i64,
+    #[serde(default)]
     pub queue_id: i64,
+    #[serde(default)]
     pub teams: Vec<SearchTeam>,
     pub participants: Vec<SearchParticipant>,
 }
@@ -242,6 +248,72 @@ pub mod tests {
         // 태그가 빈 사람은 태그 없음
         assert_eq!(view.teams[0].players[0].tag, None);
         assert_eq!(view.max_damage, 9000);
+    }
+
+    const SWIFTPLAY: &str =
+        include_str!("../../../../../packages/shared/fixtures/search-match-swiftplay.json");
+    const ARENA: &str =
+        include_str!("../../../../../packages/shared/fixtures/search-match-arena.json");
+    /// 픽스처에서 검색한 사람의 puuid (78자, 뒤를 0 으로 채움)
+    fn fixture_me() -> String {
+        format!("{:0<78}", "fixture-me")
+    }
+
+    #[test]
+    fn 실제_응답_빠른_대전_큰_아이템_id() {
+        let game: SearchMatch = serde_json::from_str(SWIFTPLAY).unwrap();
+        assert_eq!(game.queue_id, 480);
+        let row = summary(&game, &fixture_me(), &Lookups::default()).unwrap();
+        assert_eq!(row.queue_name, "빠른 대전");
+        assert_eq!(row.items.len(), 7);
+        let view = detail(&game, &fixture_me(), &Lookups::default());
+        // 이름표에 없는 큰 id(특수 모드 아이템)도 상세 표에 id 로 남는다
+        assert!(
+            view.teams
+                .iter()
+                .flat_map(|t| &t.players)
+                .flat_map(|p| p.items.iter().flatten())
+                .any(|item| item.id > 300_000)
+        );
+        assert_eq!(
+            view.teams.iter().map(|t| t.players.len()).sum::<usize>(),
+            10
+        );
+        assert!(view.teams[0].players.iter().any(|p| p.me));
+    }
+
+    #[test]
+    fn 실제_응답_아레나_18명() {
+        let game: SearchMatch = serde_json::from_str(ARENA).unwrap();
+        assert_eq!(game.participants.len(), 18);
+        let row = summary(&game, &fixture_me(), &Lookups::default()).unwrap();
+        assert_eq!(row.match_id.as_deref(), Some("KR_1000000002"));
+        let view = detail(&game, &fixture_me(), &Lookups::default());
+        assert_eq!(
+            view.teams.iter().map(|t| t.players.len()).sum::<usize>(),
+            18
+        );
+        assert_eq!(
+            view.teams
+                .iter()
+                .flat_map(|t| &t.players)
+                .filter(|p| p.me)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn 빠진_필드는_기본값() {
+        let game: SearchMatch = serde_json::from_value(serde_json::json!({
+            "matchId": "KR_1",
+            "participants": [{ "puuid": "me", "championId": 1 }]
+        }))
+        .unwrap();
+        assert_eq!(game.teams, []);
+        let row = summary(&game, "me", &Lookups::default()).unwrap();
+        assert_eq!(row.items.iter().filter(|i| i.is_none()).count(), 7);
+        assert_eq!(row.queue_name, "기타");
     }
 
     #[test]

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import arenaFixture from "../fixtures/search-match-arena.json" with { type: "json" };
+import swiftplayFixture from "../fixtures/search-match-swiftplay.json" with { type: "json" };
 import {
   MatchIdSchema,
   PuuidSchema,
@@ -163,5 +165,22 @@ describe("검색 입력 형식", () => {
     expect(PuuidSchema.safeParse("a".repeat(78)).success).toBe(true);
     expect(PuuidSchema.safeParse("a/b").success).toBe(false);
     expect(PuuidSchema.safeParse("short").success).toBe(false);
+  });
+});
+
+describe("실제 응답 픽스처 (puuid·이름·matchId 는 가짜로 바꿈)", () => {
+  it.each([
+    ["빠른 대전", swiftplayFixture],
+    ["아레나", arenaFixture],
+  ])("%s 는 검색 경기 모양", (_, raw) => {
+    const match = SearchMatchSchema.parse(raw);
+    expect(match.participants.every((p) => p.items.length === 7)).toBe(true);
+  });
+
+  it("빠른 대전(480)·큰 아이템 id, 아레나 18명", () => {
+    const swiftplay = SearchMatchSchema.parse(swiftplayFixture);
+    expect(swiftplay.queueId).toBe(480);
+    expect(Math.max(...swiftplay.participants.flatMap((p) => p.items))).toBeGreaterThan(300_000);
+    expect(SearchMatchSchema.parse(arenaFixture).participants).toHaveLength(18);
   });
 });

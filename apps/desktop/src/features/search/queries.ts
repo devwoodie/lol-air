@@ -1,5 +1,6 @@
 import { MatchDetailSchema, MatchListSchema, SearchSummonerSchema } from "@lol-air/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ZodError } from "zod";
 import { searchConfig } from "../../lib/search-config";
 import { searchApi } from "../../lib/tauri";
 
@@ -46,16 +47,20 @@ export function useSearchMatchDetail(matchId: string, puuid: string) {
   });
 }
 
+const UNREACHABLE = "검색 서버에 연결할 수 없어요";
+
 const MESSAGES: Record<string, string> = {
   notFound: "소환사를 찾을 수 없어요",
   rateLimited: "잠시 후 다시 시도해 주세요",
-  unreachable: "검색 서버에 연결할 수 없어요",
+  unreachable: UNREACHABLE,
   notConfigured: "검색 서버 설정이 아직 안 됐어요",
   invalid: "이름#태그 형식으로 입력해 주세요",
 };
 
 /** Rust 오류 { kind, message } → 화면 문구 */
 export function searchErrorMessage(error: unknown): string {
+  // 응답 모양이 다르면 그 주소에 우리 검색 서버가 아닌 다른 서버가 떠 있는 것
+  if (error instanceof ZodError) return UNREACHABLE;
   const kind =
     typeof error === "object" && error !== null && "kind" in error ? String(error.kind) : "";
   return MESSAGES[kind] ?? "검색 결과를 불러오지 못했어요";

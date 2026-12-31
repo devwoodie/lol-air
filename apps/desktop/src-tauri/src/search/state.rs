@@ -71,7 +71,8 @@ pub async fn load_match(
         return Ok(found);
     }
     let body: Value = api.match_body(match_id).await?;
-    let game: SearchMatch = serde_json::from_value(body).map_err(|_| SearchError::Unavailable)?;
+    // 모양이 다르면 우리 서버가 아니다
+    let game: SearchMatch = serde_json::from_value(body).map_err(|_| SearchError::Unreachable)?;
     cache.put(&game, now_ms());
     Ok(game)
 }
@@ -193,7 +194,10 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/api/match/KR_1"))
-            .respond_with(ResponseTemplate::new(429))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .set_body_json(json!({ "error": "잠시 후 다시 시도해 주세요" })),
+            )
             .mount(&server)
             .await;
         let api = SearchApi::new(&server.uri()).unwrap();
@@ -207,6 +211,21 @@ mod tests {
             )
             .await,
             Err(SearchError::RateLimited { retry_after: None })
+        );
+    }
+
+    #[tokio::test]
+    async fn 경기_모양이_다르면_서버_연결_오류() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/match/KR_1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "unexpected": true })))
+            .mount(&server)
+            .await;
+        let api = SearchApi::new(&server.uri()).unwrap();
+        assert_eq!(
+            load_match(&api, &MatchCache::in_memory().unwrap(), "KR_1").await,
+            Err(SearchError::Unreachable)
         );
     }
 
