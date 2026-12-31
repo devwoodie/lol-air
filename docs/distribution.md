@@ -85,7 +85,7 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 �
 | `RIOT_API_KEY`           | Riot 정식 키(승인 후). 없으면 검색 API 가 503 "검색 서버 설정이 아직 안 됐어요" |
 | `RIOT_API_BASE_OVERRIDE` | 비워 둔다(가짜 Riot 서버로 개발할 때만 로컬에서 씀)                             |
 
-다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 1시간 캐시)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 방문자 OS 버튼을 앞에·강조한다. 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
+다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 5분 캐시 — 새 릴리스를 공개하면 최대 5분 뒤 반영, 호출은 시간당 약 12번)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 방문자 OS 버튼을 앞에·강조한다. 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
 
 ## 첫 실행 경고 안내
 
