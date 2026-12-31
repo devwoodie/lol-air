@@ -4,7 +4,15 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
 /** 터미널 명령 한 줄 + 복사 버튼 */
-export function CopyCommand({ command }: { command: string }) {
+const DEFAULT_LABELS = { copy: "명령 복사", copied: "복사했어요" };
+
+export function CopyCommand({
+  command,
+  labels = DEFAULT_LABELS,
+}: {
+  command: string;
+  labels?: { copy: string; copied: string };
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -23,7 +31,7 @@ export function CopyCommand({ command }: { command: string }) {
       <button
         type="button"
         onClick={() => void copy()}
-        aria-label={copied ? "복사했어요" : "명령 복사"}
+        aria-label={copied ? labels.copied : labels.copy}
         className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-md bg-air-side text-air-muted hover:bg-air-surface-2 hover:text-air-accent focus-visible:outline-2 focus-visible:outline-air-accent"
       >
         {copied ? (
@@ -33,7 +41,7 @@ export function CopyCommand({ command }: { command: string }) {
         )}
       </button>
       <span aria-live="polite" className="sr-only">
-        {copied ? "복사했어요" : ""}
+        {copied ? labels.copied : ""}
       </span>
     </div>
   );

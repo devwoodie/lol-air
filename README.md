@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>가볍게 켜 두는 롤 보조 프로그램</strong><br />Mac · Windows · 무료</p>
+<p align="center"><strong>가볍게 켜 두는 롤 보조 프로그램</strong><br />Windows · Mac · 무료</p>
 
 <p align="center">
   <a href="https://github.com/devwoodie/lol-air/releases/latest"><img src="https://img.shields.io/github/v/release/devwoodie/lol-air?label=%EB%B2%84%EC%A0%84&color=b4ecf7&labelColor=26262e" alt="최신 버전" /></a>
@@ -15,12 +15,18 @@
 </p>
 
 <h3 align="center">
-  <a href="https://github.com/devwoodie/lol-air/releases/latest">Mac 다운로드</a>
-  &nbsp;·&nbsp;
   <a href="https://github.com/devwoodie/lol-air/releases/latest">Windows 다운로드</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/devwoodie/lol-air/releases/latest">Mac 다운로드</a>
 </h3>
 
 <p align="center"><a href="https://lol-air.devwoodie.com">lol-air.devwoodie.com</a></p>
+
+> **English** — LOL.AIR is a lightweight, free League of Legends companion for Mac and Windows.
+> It auto-accepts matches, applies Riot's recommended runes when you lock in, and shows your match history from the League client.
+> It only uses the League client API and Live Client Data that Riot makes available, never reads game memory and gives no in-game advantage.
+>
+> English website: [https://lol-air.devwoodie.com/en](https://lol-air.devwoodie.com/en)
 
 <!-- 화면 그림: 실제 앱 캡처가 생기면 docs/screens/home.png 로 넣고 아래 src 를 바꾼다 -->
 <p align="center">
@@ -93,3 +99,5 @@ pnpm mock:lcu      # 롤 없이 확인하는 가짜 롤 클라이언트
 LOL.AIR isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
 LOL.AIR는 Riot Games의 보증을 받지 않았으며, Riot Games 또는 Riot Games 자산의 제작·관리에 공식적으로 관여하는 누구의 견해나 의견도 반영하지 않습니다. Riot Games 및 관련 모든 자산은 Riot Games, Inc.의 상표 또는 등록 상표입니다.
+
+[이용약관](https://lol-air.devwoodie.com/terms) · [개인정보처리방침](https://lol-air.devwoodie.com/privacy) · [MIT 라이선스](LICENSE)

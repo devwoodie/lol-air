@@ -4,8 +4,6 @@ import { z } from "zod";
 export const RELEASES_PAGE = "https://github.com/devwoodie/lol-air/releases/latest";
 export const REPO_PAGE = "https://github.com/devwoodie/lol-air";
 
-export type Os = "mac" | "windows" | "other";
-
 export interface LatestRelease {
   /** "1.0.1" (v 없이) */
   version: string;
@@ -36,39 +34,25 @@ export function parseLatestRelease(raw: unknown): LatestRelease | null {
 }
 
 export interface DownloadButton {
-  os: "mac" | "windows";
-  label: string;
+  os: "windows" | "mac";
   href: string;
   /** 설치 파일이 아니라 릴리스 페이지로 가면 새 탭 */
   external: boolean;
-  /** 방문자 OS 버튼이면 강조 */
+  /** 주 버튼(글래시어). 롤은 대부분 Windows 에서 하므로 Windows 만 */
   primary: boolean;
 }
 
-const LABEL = { mac: "Mac 용 내려받기", windows: "Windows 용 내려받기" } as const;
-
-/** 방문자 OS 버튼을 앞에·강조. 모르는 OS 는 Mac 먼저, 강조 없음. 설치 파일이 없으면 릴리스 페이지로 */
-export function downloadButtons(release: LatestRelease | null, os: Os): DownloadButton[] {
-  const order: ("mac" | "windows")[] = os === "windows" ? ["windows", "mac"] : ["mac", "windows"];
-  return order.map((target) => {
+/** 다운로드 버튼: 항상 Windows 앞·강조, Mac 뒤·보조. 설치 파일이 없으면 릴리스 페이지로. 글자는 content/landing.ts */
+export function downloadButtons(release: LatestRelease | null): DownloadButton[] {
+  return (["windows", "mac"] as const).map((target) => {
     const href = release?.[target] ?? null;
     return {
       os: target,
-      label: LABEL[target],
       href: href ?? RELEASES_PAGE,
       external: href === null,
-      primary: target === os,
+      primary: target === "windows",
     };
   });
-}
-
-/** userAgent(+ userAgentData.platform) → OS. 아이폰·아이패드·안드로이드는 other */
-export function detectOs(userAgent: string, platform = ""): Os {
-  const text = `${platform} ${userAgent}`;
-  if (/iPhone|iPad|iPod|Android/i.test(text)) return "other";
-  if (/Mac/i.test(text)) return "mac";
-  if (/Win/i.test(text)) return "windows";
-  return "other";
 }
 
 /** 휴대폰·태블릿인지 (데스크톱 앱이라 여기서는 설치할 수 없다는 안내용). userAgentData.mobile 이 있으면 그것 */

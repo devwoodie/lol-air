@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  RELEASES_PAGE,
-  detectOs,
-  downloadButtons,
-  parseLatestRelease,
-  isMobileDevice,
-} from "./release";
+import { RELEASES_PAGE, downloadButtons, parseLatestRelease, isMobileDevice } from "./release";
 
 const GITHUB_LATEST = {
   tag_name: "v1.0.1",
@@ -52,54 +46,26 @@ describe("최신 릴리스 읽기", () => {
 describe("다운로드 버튼", () => {
   const release = parseLatestRelease(GITHUB_LATEST);
 
-  it("방문자 OS 를 앞에, 강조", () => {
-    const mac = downloadButtons(release, "mac");
-    expect(mac.map((b) => [b.os, b.primary])).toEqual([
-      ["mac", true],
-      ["windows", false],
-    ]);
-    expect(mac[0]).toMatchObject({ href: "https://example.com/mac.dmg", external: false });
-    const windows = downloadButtons(release, "windows");
-    expect(windows.map((b) => [b.os, b.primary])).toEqual([
+  it("항상 Windows 가 앞·강조(롤은 대부분 Windows), Mac 은 뒤·보조", () => {
+    const buttons = downloadButtons(release);
+    expect(buttons.map((b) => [b.os, b.primary])).toEqual([
       ["windows", true],
       ["mac", false],
     ]);
-  });
-
-  it("모르는 OS 는 Mac 먼저, 강조 없음", () => {
-    expect(downloadButtons(release, "other").map((b) => [b.os, b.primary])).toEqual([
-      ["mac", false],
-      ["windows", false],
-    ]);
+    expect(buttons[1]).toMatchObject({ href: "https://example.com/mac.dmg", external: false });
   });
 
   it("릴리스를 못 받았거나 설치 파일이 없으면 릴리스 페이지로(새 탭)", () => {
-    for (const button of downloadButtons(null, "mac")) {
+    for (const button of downloadButtons(null)) {
       expect(button).toMatchObject({ href: RELEASES_PAGE, external: true });
     }
-    const noWindows = downloadButtons(
-      { version: "1.0.1", mac: "https://example.com/mac.dmg", windows: null },
-      "windows",
-    );
-    expect(noWindows.find((b) => b.os === "windows")).toMatchObject({
-      href: RELEASES_PAGE,
-      external: true,
+    const noWindows = downloadButtons({
+      version: "1.0.1",
+      mac: "https://example.com/mac.dmg",
+      windows: null,
     });
-    expect(noWindows.find((b) => b.os === "mac")).toMatchObject({ external: false });
-  });
-});
-
-describe("방문자 OS", () => {
-  it.each([
-    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", "", "mac"],
-    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "", "windows"],
-    ["Mozilla/5.0 (X11; Linux x86_64)", "", "other"],
-    ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "", "other"],
-    ["Mozilla/5.0 (Linux; Android 14)", "", "other"],
-    ["", "macOS", "mac"],
-    ["", "Windows", "windows"],
-  ])("%s / %s → %s", (userAgent, platform, os) => {
-    expect(detectOs(userAgent, platform)).toBe(os);
+    expect(noWindows[0]).toMatchObject({ os: "windows", href: RELEASES_PAGE, external: true });
+    expect(noWindows[1]).toMatchObject({ os: "mac", external: false });
   });
 });
 

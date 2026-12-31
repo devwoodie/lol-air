@@ -46,7 +46,7 @@
 
 ## 화면 글꼴
 
-**Pretendard** (OFL). `pretendard` 패키지의 가변 글꼴 dynamic subset(woff2)을 데스크톱 `main.tsx`, 웹 `layout.tsx` 에서 불러온다.
+**Pretendard** (OFL). `pretendard` 패키지의 가변 글꼴 dynamic subset(woff2)을 데스크톱 `main.tsx`, 웹 `app/_components/RootDocument.tsx`(한국어·영어 루트 레이아웃 공용)에서 불러온다.
 
 ## 파비콘·OG 이미지
 

@@ -27,7 +27,11 @@ function Toggle({ label, on }: { label: string; on: boolean }) {
 }
 
 /** 앱 홈 화면을 작게 흉내 낸 그림 (가짜 이름). 캡처가 생기면 lib/screens.ts 로 바꾼다 */
-export function AppPreview() {
+export function AppPreview({
+  label = "LOL.AIR 홈 화면 미리보기: 내 정보, 빠른 설정, 최근 전적",
+}: {
+  label?: string;
+}) {
   if (HOME_SCREENSHOT) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- 정적 캡처 한 장
@@ -42,7 +46,7 @@ export function AppPreview() {
     <ScaleToFit width={PREVIEW_WIDTH}>
       <div
         role="img"
-        aria-label="LOL.AIR 홈 화면 미리보기: 내 정보, 빠른 설정, 최근 전적"
+        aria-label={label}
         className="w-full overflow-hidden rounded-xl bg-air-bg shadow-2xl ring-1 shadow-black/40 ring-white/5"
       >
         <div aria-hidden="true" className="flex h-5 items-center gap-1 bg-air-side px-2">

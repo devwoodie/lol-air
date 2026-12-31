@@ -2,37 +2,32 @@
 
 import { Download, ExternalLink } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import {
-  detectOs,
-  downloadButtons,
-  isMobileDevice,
-  type LatestRelease,
-  type Os,
-} from "../../lib/release";
+import { downloadButtons, isMobileDevice, type LatestRelease } from "../../lib/release";
+import { KO, type LandingContent } from "../../content/landing";
 
 const noop = () => () => {};
 
-type NavigatorWithHints = Navigator & { userAgentData?: { platform?: string; mobile?: boolean } };
-
-function readOs(): Os {
-  const nav = navigator as NavigatorWithHints;
-  return detectOs(nav.userAgent, nav.userAgentData?.platform ?? "");
-}
+type NavigatorWithHints = Navigator & { userAgentData?: { mobile?: boolean } };
 
 function readMobile(): boolean {
   const nav = navigator as NavigatorWithHints;
   return isMobileDevice(nav.userAgent, nav.userAgentData?.mobile ?? false);
 }
 
-/** 다운로드 버튼 두 개. 방문자 OS를 앞에·강조(서버에서는 모르므로 Mac 먼저, 강조 없음) */
-export function DownloadButtons({ release }: { release: LatestRelease | null }) {
-  const os = useSyncExternalStore(noop, readOs, () => "other" as const);
+/** 다운로드 버튼 두 개: Windows 앞·주 버튼, Mac 뒤·보조(휴대폰 세로 쌓기에서도 Windows 가 위). 휴대폰이면 PC 안내 */
+export function DownloadButtons({
+  release,
+  content = KO,
+}: {
+  release: LatestRelease | null;
+  content?: LandingContent;
+}) {
   const mobile = useSyncExternalStore(noop, readMobile, () => false);
   return (
     <div className="flex flex-col gap-2">
       {/* 휴대폰은 세로로 쌓고 전체 폭, 640px 이상은 옆으로 */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {downloadButtons(release, os).map((button) => (
+        {downloadButtons(release).map((button) => (
           <a
             key={button.os}
             href={button.href}
@@ -48,14 +43,12 @@ export function DownloadButtons({ release }: { release: LatestRelease | null }) 
             ) : (
               <Download className="size-4" aria-hidden />
             )}
-            {button.label}
-            {button.external && <span className="sr-only">(새 탭)</span>}
+            {content.download[button.os]}
+            {button.external && <span className="sr-only">{content.newTab}</span>}
           </a>
         ))}
       </div>
-      {mobile && (
-        <p className="text-[12px] text-air-muted">데스크톱 앱이에요. PC에서 내려받아 주세요.</p>
-      )}
+      {mobile && <p className="text-[12px] text-air-muted">{content.download.mobileHint}</p>}
     </div>
   );
 }
