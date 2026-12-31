@@ -59,6 +59,13 @@ export const searchApi = {
     invoke<unknown>("search_match_detail", { apiBase, matchId, puuid }),
 };
 
+/** 로그인 시 자동 실행 (OS 등록: macOS LaunchAgent, Windows 레지스트리 Run) */
+export const autostartApi = {
+  get: () => invoke<unknown>("get_autostart"),
+  /** 등록·해제 뒤 다시 읽은 상태 */
+  set: (enabled: boolean) => invoke<unknown>("set_autostart", { enabled }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),

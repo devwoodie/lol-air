@@ -191,6 +191,7 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 - 진짜 종료: 트레이 메뉴 "종료", Mac Cmd+Q. Dock 아이콘은 그대로 두고, 숨긴 채 Dock 아이콘을 누르면(Reopen) 창을 다시 보인다.
 - 트레이 아이콘: Mac 은 한 줄 바람 단색 템플릿 이미지(`icons/tray/`, `pnpm logo` 가 만든다 — 알파만 써서 밝은·어두운 메뉴 막대에 맞춰 색이 바뀜), Windows 는 앱 아이콘. Mac 은 클릭하면 메뉴, Windows 는 왼쪽 클릭 = 창 열기, 오른쪽 클릭 = 메뉴.
 - 메뉴: 상태 줄("롤 클라이언트 연결됨 · 닉네임" / "롤을 기다리는 중", 누를 수 없음) · LOL.AIR 열기 · 자동 수락 (3초 뒤) · 룬 자동 적용 · 종료. 체크 메뉴는 저장된 설정을 뒤집고 `settings://changed` 를 보내 화면과 맞춘다. 화면에서 설정을 바꾸거나(`update_settings`) 연결 상태가 바뀌면(감시 작업) 메뉴 첫 줄·체크·툴팁("LOL.AIR · 롤 연결됨" / "LOL.AIR · 롤을 기다리는 중")을 다시 맞춘다. 상태는 기존 LcuState·SettingsState 만 읽는다.
+- 로그인 시 자동 실행: `tauri-plugin-autostart`(macOS LaunchAgent, Windows 레지스트리 Run). 등록할 때 `--autostart` 인자를 붙여 두고, 이 인자로 켜지면 창을 보이지 않고 트레이에만 상주한다(창 설정은 `visible: false` 로 만들고, 직접 켰을 때만 setup 에서 보인다 — macOS 설정 파일은 windows 배열을 통째로 바꾸므로 거기에도 `visible: false`). LCU 감시 등 백엔드는 창과 상관없이 setup 에서 늘 시작한다. 상태의 주인은 OS 등록 상태라 따로 저장하지 않고 `get_autostart`/`set_autostart`(등록·해제 뒤 다시 읽음)로 다룬다. 개발 빌드(`debug_assertions`)에서는 개발용 실행 파일이 등록되지 않게 막고 화면에 "설치된 앱에서만 설정할 수 있어요". 트레이 메뉴에는 넣지 않는다(자주 바꾸는 설정이 아니고 메뉴가 길어져서).
 - 두 번 실행 방지: `tauri-plugin-single-instance`. 이미 켜져 있으면 기존 창을 보여 주고 새 실행은 끝난다.
 - 숨긴 창의 효과음(Web Audio)은 **확인 필요**. 게임 잡힘은 Rust 가 시스템 소리가 있는 데스크톱 알림을 보내므로 숨김 상태에서도 소리는 난다.
 

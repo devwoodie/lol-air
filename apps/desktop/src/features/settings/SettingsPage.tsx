@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { PageLayout } from "../../components/PageLayout";
 import { appVersion } from "../../lib/tauri";
+import { AutostartRow } from "./AutostartRow";
 import { GameVersionRow } from "./GameVersionRow";
 import { LegalNotice } from "./LegalNotice";
 import { MatchSettingsRows } from "./MatchSettingsRows";
@@ -37,6 +38,9 @@ export function SettingsPage() {
           <MatchSettingsRows detailed />
           <RuneAutoApplyRow detailed />
           <FlashKeyRow />
+        </SettingsSection>
+        <SettingsSection title="일반">
+          <AutostartRow />
         </SettingsSection>
         <SettingsSection title="정보">
           <div className="flex items-center justify-between py-2">

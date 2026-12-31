@@ -55,3 +55,10 @@ export const ReadyCheckEventSchema = z.object({
   autoAcceptAt: z.number().optional(),
 });
 export type ReadyCheckEvent = z.infer<typeof ReadyCheckEventSchema>;
+
+/** 로그인 시 자동 실행. 주인은 OS 등록 상태. available 은 설치된(릴리스) 앱에서만 true */
+export const AutostartStateSchema = z.object({
+  enabled: z.boolean(),
+  available: z.boolean(),
+});
+export type AutostartState = z.infer<typeof AutostartStateSchema>;

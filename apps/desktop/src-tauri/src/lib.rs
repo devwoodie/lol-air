@@ -1,3 +1,4 @@
+mod autostart;
 mod champion;
 mod clock;
 mod commands;
@@ -25,9 +26,16 @@ use tauri::{Manager, RunEvent, WindowEvent};
 pub fn run() {
     tauri::Builder::default()
         // 두 번 실행하면 새로 띄우지 않고 이미 켜진 창을 보여 준다 (플러그인 중 가장 먼저)
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::show_main_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // 이미 켜져 있을 때 사용자가 다시 열면 창을 보여 준다 (자동 실행이 겹친 경우는 그대로)
+            if !autostart::launched_by_autostart(&args) {
+                tray::show_main_window(app);
+            }
         }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![autostart::AUTOSTART_ARG]),
+        ))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .manage(LcuState::default())
@@ -38,7 +46,13 @@ pub fn run() {
         .setup(|app| {
             app.manage(SettingsState::load(app.handle())?);
             tray::setup(app)?;
+            // 백엔드(LCU 감시 → 자동 수락·룬·알림)는 창과 상관없이 늘 시작한다
             tauri::async_runtime::spawn(watch(app.handle().clone()));
+            // 창은 숨긴 채 만들어지고(tauri.conf.json visible false), 직접 켰을 때만 보인다.
+            // 로그인 자동 실행(--autostart)이면 트레이에만 상주
+            if !autostart::launched_by_autostart(std::env::args()) {
+                tray::show_main_window(app.handle());
+            }
             Ok(())
         })
         // 창 닫기(빨간 버튼·닫기 버튼·Cmd+W·Alt+F4)는 끝내지 않고 숨긴다. 진짜 종료는 트레이 "종료"·Cmd+Q
@@ -65,6 +79,8 @@ pub fn run() {
             commands::search_summoner,
             commands::search_matches,
             commands::search_match_detail,
+            commands::get_autostart,
+            commands::set_autostart,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

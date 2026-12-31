@@ -44,6 +44,10 @@ vi.mock("./lib/tauri", () => ({
   championApi: { details: vi.fn(), itemBuild: vi.fn() },
   matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
   searchApi: { summoner: vi.fn(), matches: vi.fn(), detail: vi.fn() },
+  autostartApi: {
+    get: vi.fn(async () => ({ enabled: false, available: false })),
+    set: vi.fn(),
+  },
   onMatchesChanged: vi.fn(() => () => {}),
   onRunesApplied: vi.fn(() => () => {}),
 }));

@@ -2,6 +2,7 @@
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::autostart::{self, AutostartError, AutostartState};
 use crate::champion::details::ChampionDetails;
 use crate::champion::items::ItemBuild;
 use crate::champion::state::{CDRAGON_CHARACTERS, ChampionError, ChampionState};
@@ -230,4 +231,16 @@ pub async fn search_match_detail(
     let names = search.names(CDRAGON_KO_KR).await;
     let lookups = names.as_ref().map(|n| n.lookups()).unwrap_or_default();
     match_detail(&api, &cache, &match_id, &puuid, &lookups).await
+}
+
+/// 로그인 시 자동 실행 상태 (OS 등록 상태, 개발 빌드면 available false)
+#[tauri::command]
+pub fn get_autostart(app: AppHandle) -> AutostartState {
+    autostart::state(&app)
+}
+
+/// 등록·해제 뒤 다시 읽은 상태. 개발 빌드에서는 막는다
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<AutostartState, AutostartError> {
+    autostart::set(&app, enabled)
 }
