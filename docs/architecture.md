@@ -140,7 +140,7 @@ Tauri 이벤트·명령
 - stats 에서 쓰는 것: win, kills·deaths·assists, totalMinionsKilled + neutralMinionsKilled(CS), item0~6, perk0(핵심 룬)·perkSubStyle, champLevel, totalDamageDealtToChampions, goldEarned, visionScore, gameEndedInEarlySurrender.
 - 다시하기: gameEndedInEarlySurrender 이거나 4분보다 짧게 끝난 경기. 승패·승률·챔피언 판수에서 뺀다.
 - KDA 비율은 (킬+어시)/데스, 데스 0 이면 "Perfect". 분당 CS 는 소수 첫째 자리.
-- 큐 이름: 420 솔로 랭크, 440 자유 랭크, 400 일반(드래프트), 430 일반(블라인드), 490 빠른 대전, 450 칼바람 나락, 1700·1710 아레나, 1900 URF, 그 밖 "기타".
+- 큐 이름: 420 솔로 랭크, 440 자유 랭크, 400 일반(드래프트), 430 일반(블라인드), 480·490 빠른 대전, 450 칼바람 나락, 1700·1710 아레나, 1900 URF, 그 밖 "기타".
 - 이름·아이콘: 챔피언은 champion-summary, 스펠·룬·스타일은 룬 기능이 받아 둔 게임 데이터, 아이템은 선택 챔피언이 받아 둔 items.json 을 다시 쓴다. 챔피언 얼굴은 CommunityDragon `champion-icons/{id}.png`.
 - 상세는 (gameId, 내 puuid) 별로 앱 실행 중 캐시(끝난 경기라 바뀌지 않음). 목록은 `["lcu", "matches"]` 쿼리라 연결이 끊기면 지워진다.
 - 갱신: 게임이 끝나면 `matches://changed`. 어떤 신호가 실제로 오는지(EndOfGame 직후 전적에 바로 들어가는지 포함) **확인 필요**라 gameflow 와 `/lol-match-history/` 이벤트 둘 다 본다.
@@ -169,8 +169,9 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 
 - 앱은 Riot API 를 직접 부르지 않는다. 키가 앱에 들어가면 안 되기 때문이다. 키는 서버 환경 변수 `RIOT_API_KEY` 에만 있고 `X-Riot-Token` 헤더로만 보낸다. 오류 응답에는 짧은 한국어 문구만 넣고 Riot 원문·주소·키는 넣지 않는다.
 - 다른 사람 검색에만 쓴다. 내 정보는 LCU 로 충분하다. 롤 연결과 무관하게 동작한다.
-- 요청은 Rust 명령이 보낸다(웹뷰 CORS 를 피하고 경기를 SQLite 에 저장). 서버 주소는 화면의 `VITE_SEARCH_API_BASE`(개발 `http://localhost:3000`, 배포 `https://lol-air.devwoodie.com`)이고, Rust 는 이 두 종류(localhost·127.0.0.1 의 http, 배포 https)만 허용한다.
+- 요청은 Rust 명령이 보낸다(웹뷰 CORS 를 피하고 경기를 SQLite 에 저장). 서버 주소는 화면의 `VITE_SEARCH_API_BASE`(개발 `http://localhost:3900` — apps/web 의 `next dev -p 3900` 고정 포트, 배포 `https://lol-air.devwoodie.com`)이고, Rust 는 이 두 종류(localhost·127.0.0.1 의 http, 배포 https)만 허용한다. 리다이렉트는 따라가지 않고, 2xx JSON 이 아닌 응답(3xx, HTML, JSON 아님, 모양 다름)은 "검색 서버에 연결할 수 없어요"로 본다(그 주소에 다른 서버가 떠 있는 경우). "소환사를 찾을 수 없어요"는 우리 서버가 404 + JSON `{ error }` 를 줄 때만.
 - 켜기: `VITE_SEARCH_ENABLED`(개발 기본 켜짐, 배포 기본 꺼짐). 꺼져 있으면 "Riot 정식 API 키 승인 후 열려요".
+- 추천: Riot API 에는 이름 일부로 찾는 기능이 없어서, 앱이 이미 본 이름(최근 검색, 내 전적 상세의 같이 한 사람, 검색 결과 상세에서 본 사람 — 태그 있는 Riot ID 만)을 PC 에 최대 200명 저장해(`lol-air:known-players`, 오래된 것부터 지움) 대소문자·공백 무시 포함 검색으로 최대 6명 보여 준다. 한글 조합 중 Enter 는 무시한다.
 - 이름·아이콘: 롤 연결 없이도 보이게 CommunityDragon 한국어(ko_kr) game-data(champion-summary·summoner-spells·perks·perkstyles·items)를 Rust 가 한 번 받아 둔다.
 
 | 서버 라우트                                      | Riot 호출                                                                                          | 응답 · 캐시                                                                                                                                                    |
@@ -179,7 +180,7 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 | `GET /api/matches?puuid=&start=0&count=10`       | match-v5 ids by-puuid (지역), count 최대 10                                                        | `{ matchIds }` · `public, s-maxage=60`                                                                                                                         |
 | `GET /api/match/{matchId}`                       | match-v5 match (matchId 앞부분 플랫폼의 지역)                                                      | 화면에 필요한 필드만 줄인 경기(`SearchMatchSchema`) · `public, s-maxage=31536000, immutable`                                                                   |
 
-- 입력은 zod 로 검증(riotId 형식, 플랫폼 목록, puuid·matchId 형식)하고 틀리면 400. Riot 404 → 404 "소환사를 찾을 수 없어요"/"경기를 찾을 수 없어요", Riot 429 → 429 + `Retry-After` 그대로, 키 없음 → 503 "검색 서버 설정이 아직 안 됐어요", 그 밖 → 502. 오류는 `no-store`.
+- 입력은 zod 로 검증(riotId 는 구조만: `#` 하나, 이름 1~16·태그 1~5자, 글자 종류는 막지 않고 Riot 에 URL 인코딩해 그대로 넘김 — 앱과 같은 `checkRiotId`; 플랫폼 목록, puuid·matchId 형식)하고 틀리면 400. Riot 404 → 404 "소환사를 찾을 수 없어요"/"경기를 찾을 수 없어요", Riot 429 → 429 + `Retry-After` 그대로, 키 없음 → 503 "검색 서버 설정이 아직 안 됐어요", 그 밖 → 502. 오류는 `no-store`.
 - 경기 모양: 서버가 match-v5 participant 에서 championId·champLevel·summoner1Id/2Id·핵심 룬(perks.styles[0].selections[0].perk)·보조 스타일(styles[1].style)·item0~6·KDA·CS(totalMinionsKilled + neutralMinionsKilled)·골드·피해량·시야·riotIdGameName/riotIdTagline·win·teamId·gameEndedInEarlySurrender 만 남겨 id 로 내려준다(`compactMatchV5`). 앱(Rust)은 이것을 내 전적(LCU)과 같은 `MatchSummary`·`MatchDetail` 로 바꿔 같은 화면 부품(전적 줄·상세 표)을 쓴다.
 - **호출 제한의 한계**: Vercel 무료 플랜에서 IP 제한 기능이 되는지는 **확인 필요**. 지금은 인스턴스 메모리 토큰 버킷(IP 별 분당 약 30회, 최선 노력)과 Riot 429 존중뿐이다. 서버리스 인스턴스마다 따로 세고 다시 뜨면 비워지므로 정확한 제한이 아니다. 한 사람 검색은 우리 서버 요청 12회(소환사 1 + 목록 1 + 경기 10, 앱에 저장된 경기는 빠짐)라 한 IP 가 1분에 2~3명 정도 검색할 수 있다.
 - 개발·확인용 가짜 Riot 서버: `scripts/mock-riot`(`pnpm mock:riot`). 검색 서버를 `RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901` 로 띄우면 모든 Riot 요청이 여기로 간다. 배포에서는 비워 둔다.

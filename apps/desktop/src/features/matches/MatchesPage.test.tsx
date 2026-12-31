@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { matchesApi, onMatchesChanged } from "../../lib/tauri";
 import { useConnectionStore } from "../connection/store";
 import { DETAIL, match } from "./fixtures";
+import { useKnownPlayersStore } from "../search/known-players";
 import { MatchesPage } from "./MatchesPage";
 
 vi.mock("../../lib/tauri", () => ({
@@ -158,6 +159,22 @@ describe("전적 목록", () => {
     fireEvent.click(rowButton(1));
     expect(rowButton(1)).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("region", { name: "경기 상세" })).not.toBeInTheDocument();
+  });
+
+  it("상세에 나온 사람(태그 있는 사람, 나 빼고)을 '같이 한 게임'으로 기억한다", async () => {
+    useKnownPlayersStore.setState({ players: [] });
+    renderPage();
+    await screen.findByRole("list", { name: "최근 경기" });
+    fireEvent.click(rowButton(0));
+    await within(rows()[0] as HTMLElement).findAllByRole("table");
+    const players = useKnownPlayersStore.getState().players;
+    expect(players.find((p) => p.riotId === "플레이어2#KR1")).toMatchObject({
+      source: "played",
+      championId: 102,
+    });
+    expect(players.some((p) => p.riotId.startsWith("Hide on bush"))).toBe(false);
+    // 태그 없는 사람(예전 소환사 이름)은 빼고
+    expect(players.some((p) => p.riotId.startsWith("플레이어1#"))).toBe(false);
   });
 
   it("상세를 못 불러오면 그 자리에 안내", async () => {

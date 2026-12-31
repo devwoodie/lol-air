@@ -54,7 +54,7 @@ docs/        기획 문서
 ```bash
 pnpm install
 pnpm dev:desktop   # 데스크톱 앱
-pnpm dev:web       # 소개 페이지·API
+pnpm dev:web       # 소개 페이지·API (http://localhost:3900, 고정 포트)
 pnpm typecheck
 pnpm lint
 pnpm test
@@ -109,11 +109,11 @@ Rust TLS 클라이언트로 직접 붙어 보려면 mock 을 켜고 `r` 로 수�
 
 ```bash
 pnpm mock:riot                                                  # 터미널 1: 가짜 Riot 서버 (http://127.0.0.1:3901, MOCK_RIOT_PORT 로 바꿈)
-RIOT_API_KEY=mock RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901 pnpm dev:web   # 터미널 2: 검색 서버
-pnpm dev:desktop                                                # 터미널 3: 앱 → 검색 메뉴
+RIOT_API_KEY=mock RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901 pnpm dev:web   # 터미널 2: 검색 서버 (http://localhost:3900)
+pnpm dev:desktop                                                # 터미널 3: 앱 → 소환사 검색 메뉴
 ```
 
-가짜 Riot 서버에서 `t` 를 누르면 다음 요청 하나가 429(Retry-After 5초)가 되어 "잠시 후 다시 시도해 주세요" 를 볼 수 있다. 검색 서버를 끄면 "검색 서버에 연결할 수 없어요". 앱은 개발 빌드에서 검색이 켜지고 `http://localhost:3000` 으로 요청한다(`apps/desktop/.env.example` 참고).
+가짜 Riot 서버에서 `t` 를 누르면 다음 요청 하나가 429(Retry-After 5초)가 되어 "잠시 후 다시 시도해 주세요" 를 볼 수 있다. 검색 서버를 끄면 "검색 서버에 연결할 수 없어요". 앱은 개발 빌드에서 검색이 켜지고 `http://localhost:3900` 으로 요청한다(`apps/desktop/.env.example` 참고). 검색 서버는 다른 dev 서버와 겹치지 않게 3900 고정 포트로 뜨고(가짜 Riot 서버는 3901), 3900 을 이미 다른 프로그램이 쓰고 있으면 next dev 가 실패하니 그 프로그램을 끄거나 `VITE_SEARCH_API_BASE` 와 dev 포트를 같이 바꾼다.
 
 라우트를 가짜 Riot 서버에 실제로 붙여 보는 테스트: `pnpm mock:riot` 을 켠 채 `MOCK_RIOT_URL=http://127.0.0.1:3901 pnpm --filter @lol-air/web exec vitest run app/api/mock-riot.integration.test.ts`.
 

@@ -1,7 +1,7 @@
 import type { SearchSummoner } from "@lol-air/shared";
 import { RotateCw } from "lucide-react";
 import { useState } from "react";
-import { MatchDetailContent } from "../matches/MatchDetailView";
+import { MatchDetailContent, useRememberDetailPlayers } from "../matches/MatchDetailView";
 import { MatchRow } from "../matches/MatchRow";
 import { ProfileCard } from "../summoner/ProfileCard";
 import { RankCard } from "../summoner/RankCard";
@@ -9,6 +9,7 @@ import { searchErrorMessage, useSearchMatchDetail, useSearchMatches } from "./qu
 
 function SearchMatchDetail({ matchId, puuid }: { matchId: string; puuid: string }) {
   const { data, isError, isPending } = useSearchMatchDetail(matchId, puuid);
+  useRememberDetailPlayers(data, "seen");
   return <MatchDetailContent detail={data} isError={isError} isPending={isPending} />;
 }
 

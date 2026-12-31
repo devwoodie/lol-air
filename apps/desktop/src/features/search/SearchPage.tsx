@@ -1,13 +1,22 @@
-import { parseRiotId } from "@lol-air/shared";
+import { checkRiotId, type RiotIdProblem } from "@lol-air/shared";
 import { Search, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { EmptyState } from "../../components/EmptyState";
 import { PageLayout } from "../../components/PageLayout";
 import { SummonerSkeleton } from "../summoner/SummonerSkeleton";
 import { searchConfig } from "../../lib/search-config";
+import { suggest, useKnownPlayersStore, type KnownPlayer } from "./known-players";
 import { searchErrorMessage, useSearchSummoner } from "./queries";
 import { addRecent, loadRecent, removeRecent, saveRecent } from "./recent";
 import { SearchResult } from "./SearchResult";
+import { SummonerCombobox } from "./SummonerCombobox";
+
+const PROBLEM_MESSAGE: Record<RiotIdProblem, string> = {
+  noHash: "이름#태그 형식으로 입력해 주세요",
+  emptyName: "이름을 입력해 주세요(# 앞)",
+  emptyTag: "태그를 입력해 주세요(# 뒤)",
+  tooLong: "이름은 16자, 태그는 5자까지예요",
+};
 
 function RecentSearches({
   items,
@@ -46,6 +55,20 @@ function RecentSearches({
 
 function SearchBody({ riotId }: { riotId: string }) {
   const summoner = useSearchSummoner(riotId);
+  const found = summoner.data;
+  useEffect(() => {
+    if (!found) return;
+    // 찾은 사람을 추천용으로 기억 (Riot 이 돌려준 정확한 이름#태그)
+    useKnownPlayersStore.getState().remember([
+      {
+        riotId: `${found.gameName}#${found.tagLine}`,
+        source: "recent",
+        championId: null,
+        profileIconId: found.profileIconId,
+        at: Date.now(),
+      },
+    ]);
+  }, [found]);
   if (summoner.isPending) {
     return (
       <div aria-label="검색 중" aria-busy="true">
@@ -63,17 +86,33 @@ function SearchBody({ riotId }: { riotId: string }) {
   return <SearchResult summoner={summoner.data} />;
 }
 
-/** 소환사 검색: 이름#태그 → 프로필·랭크·전적. 롤 연결과 무관하게 동작한다 */
+/** 소환사 검색: 이름#태그 → 프로필·랭크·전적. 롤 연결과 무관하게 동작한다. 앱이 아는 이름으로 추천 */
 export function SearchPage() {
   const { enabled } = searchConfig();
   const [text, setText] = useState("");
   const [riotId, setRiotId] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const [problem, setProblem] = useState<RiotIdProblem | null>(null);
   const [recent, setRecent] = useState(loadRecent);
+  const known = useKnownPlayersStore((state) => state.players);
+  const suggestions = useMemo(() => {
+    // 예전 최근 검색(이름만 저장)도 후보로, 기억한 사람보다 뒤에
+    const fromRecent: KnownPlayer[] = recent.map((riotId, index) => ({
+      riotId,
+      source: "recent",
+      championId: null,
+      profileIconId: null,
+      at: -index,
+    }));
+    const seen = new Set(known.map((player) => player.riotId.toLowerCase()));
+    return suggest(
+      [...known, ...fromRecent.filter((player) => !seen.has(player.riotId.toLowerCase()))],
+      text,
+    );
+  }, [known, recent, text]);
 
   if (!enabled) {
     return (
-      <PageLayout title="검색">
+      <PageLayout title="소환사 검색">
         <EmptyState
           icon={Search}
           title="소환사 검색"
@@ -89,13 +128,13 @@ export function SearchPage() {
   };
 
   const run = (input: string) => {
-    const parsed = parseRiotId(input.trim());
-    if (!parsed) {
-      setInvalid(true);
+    const checked = checkRiotId(input);
+    if (!checked.ok) {
+      setProblem(checked.reason);
       return;
     }
-    const normalized = `${parsed.gameName}#${parsed.tagLine}`;
-    setInvalid(false);
+    const normalized = `${checked.riotId.gameName}#${checked.riotId.tagLine}`;
+    setProblem(null);
     setText(normalized);
     setRiotId(normalized);
     updateRecent(addRecent(recent, normalized));
@@ -107,7 +146,7 @@ export function SearchPage() {
   };
 
   return (
-    <PageLayout title="검색">
+    <PageLayout title="소환사 검색">
       <div className="flex flex-col gap-2">
         <form role="search" onSubmit={onSubmit} className="flex items-center gap-2">
           <span
@@ -116,19 +155,18 @@ export function SearchPage() {
           >
             KR
           </span>
-          <label className="flex flex-1 items-center gap-2 rounded-lg bg-air-surface px-3 py-1.5 focus-within:outline-2 focus-within:outline-air-accent">
-            <Search className="size-3.5 text-air-faint" aria-hidden />
-            <input
-              type="search"
-              aria-label="소환사 검색"
-              placeholder="이름#태그"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              className="w-full bg-transparent text-xs text-air-text outline-none placeholder:text-air-faint"
-            />
-          </label>
+          <SummonerCombobox
+            value={text}
+            onChange={setText}
+            onSearch={run}
+            suggestions={suggestions}
+          />
         </form>
-        {invalid && <p className="text-[11px] text-air-loss">이름#태그 형식으로 입력해 주세요</p>}
+        {problem && (
+          <p role="alert" className="text-[11px] text-air-loss">
+            {PROBLEM_MESSAGE[problem]}
+          </p>
+        )}
         <RecentSearches
           items={recent}
           onPick={run}

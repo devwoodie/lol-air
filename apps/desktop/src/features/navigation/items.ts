@@ -12,7 +12,7 @@ export interface NavItem {
 /** 왼쪽 메뉴 위쪽 */
 export const MAIN_NAV: readonly NavItem[] = [
   { page: "home", label: "홈", icon: House },
-  { page: "search", label: "검색", icon: Search },
+  { page: "search", label: "소환사 검색", icon: Search },
   // 고른 챔피언이 생기면 그 얼굴·이름으로 바뀐다 (SideNav 의 ChampionNavButton)
   { page: "champion", label: "선택 챔피언", icon: Swords, requiresConnection: true },
   { page: "matches", label: "전적", icon: History, requiresConnection: true },

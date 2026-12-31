@@ -71,12 +71,23 @@ describe("GET /api/summoner", () => {
   it.each([
     ["이름만", "바람의검객"],
     ["태그가 너무 김", "바람의검객#KR1234"],
-    ["이름이 너무 짧음", "a#KR1"],
+    ["태그 비었음", "바람의검객#"],
+    ["#이 두 개", "a#b#c"],
   ])("형식이 틀리면 400 (%s)", async (_, riotId) => {
     const { fetchMock } = stubRiot(RIOT);
     const response = await search(riotId);
     expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("한글 자모·짧은 태그도 그대로 Riot 에 (URL 인코딩)", async () => {
+    const { calls } = stubRiot(RIOT);
+    expect((await search("ㄴㅇㄹ#ㅇㄹ")).status).toBe(200);
+    expect(new URL(calls[0]?.url ?? "").pathname).toBe(
+      `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent("ㄴㅇㄹ")}/${encodeURIComponent("ㅇㄹ")}`,
+    );
+    expect((await search("a b#K")).status).toBe(200);
+    expect(calls.at(-3)?.url).toContain(`/by-riot-id/a%20b/K`);
   });
 
   it("모르는 플랫폼은 400", async () => {

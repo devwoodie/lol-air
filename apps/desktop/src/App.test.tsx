@@ -23,7 +23,7 @@ import {
 
 vi.mock("./lib/chime", () => ({ playChime: vi.fn(), primeAudio: vi.fn() }));
 vi.mock("./lib/search-config", () => ({
-  searchConfig: () => ({ enabled: true, apiBase: "http://localhost:3000" }),
+  searchConfig: () => ({ enabled: true, apiBase: "http://localhost:3900" }),
 }));
 
 vi.mock("./lib/tauri", () => ({
@@ -388,7 +388,7 @@ describe("App", () => {
 });
 
 describe("왼쪽 메뉴", () => {
-  const PAGES = ["검색", "전적", "설정"] as const;
+  const PAGES = ["소환사 검색", "전적", "설정"] as const;
 
   function navButtons() {
     return within(screen.getByRole("navigation", { name: "주요 메뉴" }))
@@ -413,7 +413,7 @@ describe("왼쪽 메뉴", () => {
 
   it("순서는 홈 → 검색 → 선택 챔피언 → 전적, 설정은 맨 아래", async () => {
     await renderConnected();
-    expect(navButtons()).toEqual(["홈", "검색", "선택 챔피언", "전적", "설정"]);
+    expect(navButtons()).toEqual(["홈", "소환사 검색", "선택 챔피언", "전적", "설정"]);
   });
 
   it.each(PAGES)("%s 버튼을 누르면 그 화면으로 바뀐다", async (name) => {
@@ -427,23 +427,23 @@ describe("왼쪽 메뉴", () => {
 
   it("홈으로 돌아오면 다시 홈 화면", () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    fireEvent.click(screen.getByRole("button", { name: "소환사 검색" }));
     fireEvent.click(screen.getByRole("button", { name: "홈" }));
     expect(screen.getByRole("status")).toHaveTextContent("롤 클라이언트를 기다리는 중");
   });
 
-  it("연결 전에는 선택 챔피언·전적을 숨긴다 (홈·검색·설정만)", () => {
+  it("연결 전에는 선택 챔피언·전적을 숨긴다 (홈·소환사 검색·설정만)", () => {
     renderApp();
-    expect(navButtons()).toEqual(["홈", "검색", "설정"]);
+    expect(navButtons()).toEqual(["홈", "소환사 검색", "설정"]);
   });
 
   it("연결되면 나타나고, 끊기면 다시 숨는다", async () => {
     renderApp();
     await waitFor(() => expect(onLcuStatus).toHaveBeenCalled());
     act(() => emitStatus("connected"));
-    expect(navButtons()).toEqual(["홈", "검색", "선택 챔피언", "전적", "설정"]);
+    expect(navButtons()).toEqual(["홈", "소환사 검색", "선택 챔피언", "전적", "설정"]);
     act(() => emitStatus("disconnected"));
-    expect(navButtons()).toEqual(["홈", "검색", "설정"]);
+    expect(navButtons()).toEqual(["홈", "소환사 검색", "설정"]);
   });
 
   it("전적 화면에 있다가 끊기면 홈으로", async () => {
@@ -607,8 +607,8 @@ describe("빈 화면들", () => {
 
   it("검색은 롤 연결 없이도 열린다 (검색창)", () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "검색" }));
-    expect(screen.getByRole("searchbox", { name: "소환사 검색" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "소환사 검색" }));
+    expect(screen.getByRole("combobox", { name: "소환사 검색" })).toBeInTheDocument();
   });
 });
 
@@ -643,8 +643,8 @@ describe("설정", () => {
 
   it("다른 화면은 좁은 칸을 쓰지 않는다", () => {
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "검색" }));
-    const column = screen.getByRole("heading", { level: 1, name: "검색" }).parentElement;
+    fireEvent.click(screen.getByRole("button", { name: "소환사 검색" }));
+    const column = screen.getByRole("heading", { level: 1, name: "소환사 검색" }).parentElement;
     expect(column).not.toHaveClass("max-w-xl");
   });
 

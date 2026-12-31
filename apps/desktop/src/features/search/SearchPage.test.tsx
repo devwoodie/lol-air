@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { searchConfig } from "../../lib/search-config";
 import { searchApi } from "../../lib/tauri";
 import { DETAIL, match } from "../matches/fixtures";
+import { useKnownPlayersStore } from "./known-players";
 import { SearchPage } from "./SearchPage";
 
 vi.mock("../../lib/tauri", () => ({
@@ -10,7 +11,7 @@ vi.mock("../../lib/tauri", () => ({
 }));
 vi.mock("../../lib/search-config", () => ({ searchConfig: vi.fn() }));
 
-const API = "http://localhost:3000";
+const API = "http://localhost:3900";
 const PUUID = "mock-acct0-".padEnd(78, "0");
 
 const SUMMONER = {
@@ -39,8 +40,12 @@ function renderPage() {
   );
 }
 
+function input() {
+  return screen.getByRole("combobox", { name: "소환사 검색" });
+}
+
 function search(text: string) {
-  const input = screen.getByRole("searchbox", { name: "소환사 검색" });
+  const input = screen.getByRole("combobox", { name: "소환사 검색" });
   fireEvent.change(input, { target: { value: text } });
   fireEvent.submit(input.closest("form") as HTMLFormElement);
 }
@@ -61,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  useKnownPlayersStore.setState({ players: [] });
 });
 
 describe("소환사 검색", () => {
@@ -68,18 +74,42 @@ describe("소환사 검색", () => {
     vi.mocked(searchConfig).mockReturnValue({ enabled: false, apiBase: API });
     renderPage();
     expect(screen.getByText("Riot 정식 API 키 승인 후 열려요")).toBeInTheDocument();
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("검색창: 이름#태그, KR 고정 표시, 형식이 틀리면 안내만", () => {
     renderPage();
-    expect(screen.getByRole("searchbox", { name: "소환사 검색" })).toHaveAttribute(
-      "placeholder",
-      "이름#태그",
-    );
+    expect(input()).toHaveAttribute("placeholder", "이름#태그");
     expect(screen.getByText("KR")).toBeInTheDocument();
-    search("이름만");
-    expect(screen.getByText("이름#태그 형식으로 입력해 주세요")).toBeInTheDocument();
+  });
+
+  it("한글 조합 중 Enter 는 무시, 조합이 끝난 뒤 Enter 로 검색", () => {
+    renderPage();
+    fireEvent.change(input(), { target: { value: "바람의검객#KR1" } });
+    fireEvent.keyDown(input(), { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input(), { key: "Enter", keyCode: 229 });
+    expect(searchApi.summoner).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(searchApi.summoner).toHaveBeenCalledTimes(1);
+    expect(searchApi.summoner).toHaveBeenCalledWith(API, "바람의검객#KR1", "kr");
+  });
+
+  it("글자 종류·짧은 태그는 막지 않는다 (자모 이름)", () => {
+    renderPage();
+    search("ㄴㅇㄹ#ㅇㄹ");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(searchApi.summoner).toHaveBeenCalledWith(API, "ㄴㅇㄹ#ㅇㄹ", "kr");
+  });
+
+  it.each([
+    ["이름만", "이름#태그 형식으로 입력해 주세요"],
+    ["이름#", "태그를 입력해 주세요(# 뒤)"],
+    ["#KR1", "이름을 입력해 주세요(# 앞)"],
+    ["이름#ABCDEF", "이름은 16자, 태그는 5자까지예요"],
+  ])("형식 안내: %s → %s", (text, message) => {
+    renderPage();
+    search(text);
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(searchApi.summoner).not.toHaveBeenCalled();
   });
 
@@ -136,6 +166,14 @@ describe("소환사 검색", () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it("서버가 이상한 JSON 을 주면(모양이 다름) 검색 서버에 연결할 수 없어요", async () => {
+    vi.mocked(searchApi.summoner).mockResolvedValue({ hello: "other server" });
+    renderPage();
+    search("바람의검객#KR1");
+    expect(await screen.findByText("검색 서버에 연결할 수 없어요")).toBeInTheDocument();
+    expect(screen.queryByText("소환사를 찾을 수 없어요")).not.toBeInTheDocument();
+  });
+
   it("전적을 못 불러오면 그 자리에 안내와 다시 시도", async () => {
     vi.mocked(searchApi.matches).mockRejectedValueOnce({ kind: "rateLimited", message: "x" });
     renderPage();
@@ -159,5 +197,98 @@ describe("소환사 검색", () => {
     expect(await screen.findByText("바람의검객")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "바람의검객#KR1 지우기" }));
     expect(screen.queryByRole("list", { name: "최근 검색" })).not.toBeInTheDocument();
+  });
+});
+
+describe("추천 소환사", () => {
+  const seed = () =>
+    useKnownPlayersStore.setState({
+      players: [
+        { riotId: "Hide on bush#KR1", source: "recent", championId: null, profileIconId: 6, at: 5 },
+        { riotId: "hideout#KR2", source: "played", championId: 103, profileIconId: null, at: 9 },
+        { riotId: "다른사람#KR1", source: "seen", championId: null, profileIconId: null, at: 7 },
+      ],
+    });
+
+  function options() {
+    return within(screen.getByRole("listbox", { name: "추천 소환사" })).getAllByRole("option");
+  }
+
+  it("한 글자부터 대소문자·공백 무시로 추천, 최근 순, 일치 부분 굵게, 출처", () => {
+    seed();
+    renderPage();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    fireEvent.change(input(), { target: { value: "HIDEO" } });
+    expect(input()).toHaveAttribute("aria-expanded", "true");
+    const [first, second] = options();
+    expect(first).toHaveTextContent("hideout#KR2");
+    expect(first).toHaveTextContent("같이 한 게임");
+    expect(first?.querySelector("b")).toHaveTextContent("hideo");
+    expect(first?.querySelector("img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("champion-icons/103.png"),
+    );
+    expect(second).toHaveTextContent("Hide on bush#KR1");
+    expect(second).toHaveTextContent("최근 검색");
+    expect(second?.querySelector("b")).toHaveTextContent("Hide o");
+  });
+
+  it("추천이 없으면 드롭다운을 숨긴다", () => {
+    seed();
+    renderPage();
+    fireEvent.change(input(), { target: { value: "zzz" } });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(input()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("위·아래 화살표로 고르고 Enter 로 바로 검색, Esc 로 닫기", () => {
+    seed();
+    renderPage();
+    fireEvent.change(input(), { target: { value: "hide" } });
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    const [first, second] = options();
+    expect(input()).toHaveAttribute("aria-activedescendant", first?.id);
+    expect(first).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    expect(input()).toHaveAttribute("aria-activedescendant", second?.id);
+    fireEvent.keyDown(input(), { key: "ArrowUp" });
+    expect(input()).toHaveAttribute("aria-activedescendant", first?.id);
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    fireEvent.change(input(), { target: { value: "hide" } });
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(searchApi.summoner).toHaveBeenCalledWith(API, "Hide on bush#KR1", "kr");
+    expect(input()).toHaveValue("Hide on bush#KR1");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("마우스로 누르면 바로 검색", () => {
+    seed();
+    renderPage();
+    fireEvent.change(input(), { target: { value: "다른" } });
+    fireEvent.mouseDown(options()[0] as HTMLElement);
+    expect(searchApi.summoner).toHaveBeenCalledWith(API, "다른사람#KR1", "kr");
+  });
+
+  it("검색한 사람과 검색 결과 상세에서 본 사람을 기억한다", async () => {
+    renderPage();
+    search("바람의검객#KR1");
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    fireEvent.click(within(rows()[0] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+    await within(rows()[0] as HTMLElement).findAllByRole("table");
+    const players = useKnownPlayersStore.getState().players;
+    expect(players.find((p) => p.riotId === "바람의검객#KR1")).toMatchObject({
+      source: "recent",
+      profileIconId: 29,
+    });
+    // 상세의 태그 있는 사람만 (검색한 사람 줄은 빼고)
+    expect(players.find((p) => p.riotId === "플레이어2#KR1")).toMatchObject({
+      source: "seen",
+      championId: 102,
+    });
+    expect(players.some((p) => p.riotId.startsWith("Hide on bush"))).toBe(false);
   });
 });

@@ -1,8 +1,10 @@
 import type { MatchDetail, MatchResult, PlayerRow, TeamView } from "@lol-air/shared";
+import { useEffect } from "react";
 import { RemoteImage } from "../../components/RemoteImage";
 import { championIconUrl } from "../../lib/cdragon";
 import { ItemSlots } from "./ItemSlots";
 import { RESULT_LABEL } from "./result";
+import { playersFromDetail, useKnownPlayersStore, type KnownSource } from "../search/known-players";
 import { useMatchDetail } from "./queries";
 
 const NUMBER = new Intl.NumberFormat("ko-KR");
@@ -162,8 +164,22 @@ export function MatchDetailContent({ detail, isError, isPending }: MatchDetailCo
   );
 }
 
+/** 상세가 오면 그 사람들을 추천용으로 기억한다 */
+export function useRememberDetailPlayers(detail: MatchDetail | undefined, source: KnownSource) {
+  useEffect(() => {
+    if (!detail) return;
+    useKnownPlayersStore.getState().remember(
+      playersFromDetail(
+        detail.teams.flatMap((team) => team.players),
+        source,
+      ),
+    );
+  }, [detail, source]);
+}
+
 /** 내 전적(LCU) 경기 상세 */
 export function MatchDetailView({ gameId }: { gameId: number }) {
   const { data, isError, isPending } = useMatchDetail(gameId);
+  useRememberDetailPlayers(data, "played");
   return <MatchDetailContent detail={data} isError={isError} isPending={isPending} />;
 }
