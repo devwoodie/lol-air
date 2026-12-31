@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0](https://github.com/devwoodie/lol-air/compare/v1.2.0...v1.3.0) (2026-12-31)
+
+
+### 새 기능
+
+* LP 변화 알림 ([07c4bcc](https://github.com/devwoodie/lol-air/commit/07c4bccd9a8f784b0e3ce32eace1b964addfa029))
+* 게임이 끝나면 홈으로 ([07c4bcc](https://github.com/devwoodie/lol-air/commit/07c4bccd9a8f784b0e3ce32eace1b964addfa029))
+* 매칭 대기 시간 표시 ([07c4bcc](https://github.com/devwoodie/lol-air/commit/07c4bccd9a8f784b0e3ce32eace1b964addfa029))
+* 선택 챔피언에 내 챔피언 기록 ([07c4bcc](https://github.com/devwoodie/lol-air/commit/07c4bccd9a8f784b0e3ce32eace1b964addfa029))
+
+
+### 고친 것
+
+* 칼바람에서 소환사의 협곡 기준 추천이 나오던 문제 ([07c4bcc](https://github.com/devwoodie/lol-air/commit/07c4bccd9a8f784b0e3ce32eace1b964addfa029))
+
 ## [1.2.0](https://github.com/devwoodie/lol-air/compare/v1.1.0...v1.2.0) (2026-12-31)
 
 
