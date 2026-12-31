@@ -7,12 +7,17 @@ use std::collections::HashMap;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::game_mode::GameMap;
 use crate::runes::assets::AssetInfo;
 use crate::runes::view::{RuneInfo, info};
 
-/// 소환사의 협곡 일반(CLASSIC). 칼바람(12, ARAM)은 아직 다루지 않는다.
-const SUMMONERS_RIFT: i64 = 11;
-const CLASSIC: &str = "CLASSIC";
+/// 맵별 모드 이름: 협곡 일반(CLASSIC), 칼바람(ARAM). 해시로 된 특수 모드 이름은 고르지 않는다.
+fn mode_name(map: GameMap) -> &'static str {
+    match map {
+        GameMap::SummonersRift => "CLASSIC",
+        GameMap::HowlingAbyss => "ARAM",
+    }
+}
 
 /// 아이템 id 묶음 (이름 붙이기 전)
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,15 +59,22 @@ fn ids(list: Option<&Value>) -> Vec<i64> {
         .unwrap_or_default()
 }
 
-/// 이 추천이 협곡 일반인지, 그렇다면 어떤 포지션용인지(없으면 None)
-fn rift_position(entry: &Value) -> Option<Option<String>> {
+/// 이 추천이 그 맵의 기본 모드용인지, 그렇다면 어떤 포지션용인지(없으면 None).
+/// 특수 모드용(`mForceOverride`)은 고르지 않는다.
+fn map_position(entry: &Value, map: GameMap) -> Option<Option<String>> {
+    if entry
+        .get("mForceOverride")
+        .is_some_and(|force| force.as_bool() != Some(false))
+    {
+        return None;
+    }
     entry
         .get("mOverrideContexts")?
         .as_array()?
         .iter()
         .find(|context| {
-            context.get("mMapID").and_then(Value::as_i64) == Some(SUMMONERS_RIFT)
-                && context.get("mModeNameStringId").and_then(Value::as_str) == Some(CLASSIC)
+            context.get("mMapID").and_then(Value::as_i64) == Some(map.map_id())
+                && context.get("mModeNameStringId").and_then(Value::as_str) == Some(mode_name(map))
         })
         .map(|context| {
             context
@@ -115,8 +127,9 @@ fn to_raw_build(entry: &Value) -> RawItemBuild {
     }
 }
 
-/// 협곡 일반 추천을 고른다: 내 포지션 것이 있으면 그것, 없으면 포지션 없는 것.
-pub fn parse_item_build(bin: &Value, position: Option<&str>) -> Option<RawItemBuild> {
+/// 그 맵의 추천을 고른다: 협곡은 내 포지션 것이 있으면 그것, 없으면 포지션 없는 것. 칼바람은 포지션 없는 것.
+/// 게임 파일 구조를 못 읽으면 None, 읽었지만 이 맵 추천이 없으면 빈 묶음(화면: "추천 아이템이 없어요").
+pub fn parse_item_build(bin: &Value, position: Option<&str>, map: GameMap) -> Option<RawItemBuild> {
     let entries: Vec<&Value> = bin
         .as_object()?
         .values()
@@ -126,20 +139,32 @@ pub fn parse_item_build(bin: &Value, position: Option<&str>) -> Option<RawItemBu
         .filter_map(|set| set.get("mOverrides")?.as_array())
         .flatten()
         .collect();
-    let rift: Vec<(Option<String>, &Value)> = entries
+    if entries.is_empty() {
+        return None;
+    }
+    let candidates: Vec<(Option<String>, &Value)> = entries
         .into_iter()
-        .filter_map(|entry| Some((rift_position(entry)?, entry)))
+        .filter_map(|entry| Some((map_position(entry, map)?, entry)))
         .collect();
-    let wanted = position.map(str::to_lowercase);
-    let chosen = rift
+    let wanted = position
+        .filter(|_| map.has_positions())
+        .map(str::to_lowercase);
+    let chosen = candidates
         .iter()
         .find(|(entry_position, _)| wanted.is_some() && *entry_position == wanted)
         .or_else(|| {
-            rift.iter()
+            candidates
+                .iter()
                 .find(|(entry_position, _)| entry_position.is_none())
-        })?;
-    let build = to_raw_build(chosen.1);
-    (!build.starting.is_empty() || !build.stages.is_empty()).then_some(build)
+        });
+    Some(
+        chosen
+            .map(|(_, entry)| to_raw_build(entry))
+            .unwrap_or(RawItemBuild {
+                starting: Vec::new(),
+                stages: Vec::new(),
+            }),
+    )
 }
 
 /// 아이템 이름·아이콘을 붙인다 (모르는 아이템은 이름 없이)
@@ -172,6 +197,8 @@ mod tests {
     use serde_json::json;
 
     const AHRI: &str = include_str!("fixtures/ahri_item_recommendations.json");
+    const RIFT: GameMap = GameMap::SummonersRift;
+    const ARAM: GameMap = GameMap::HowlingAbyss;
 
     fn ahri() -> Value {
         serde_json::from_str(AHRI).unwrap()
@@ -186,7 +213,7 @@ mod tests {
 
     #[test]
     fn 아리_협곡_시작_아이템과_추천_순서() {
-        let build = parse_item_build(&ahri(), Some("middle")).unwrap();
+        let build = parse_item_build(&ahri(), Some("middle"), RIFT).unwrap();
         assert_eq!(
             build.starting,
             vec![
@@ -203,21 +230,58 @@ mod tests {
 
     #[test]
     fn 내_포지션_추천이_있으면_그것을_쓴다() {
-        let support = parse_item_build(&ahri(), Some("utility")).unwrap();
+        let support = parse_item_build(&ahri(), Some("utility"), RIFT).unwrap();
         assert_eq!(support.starting[0], vec![(3850, 1), (2003, 2)]);
         // 포지션을 모르면 포지션 없는 협곡 추천
-        let unknown = parse_item_build(&ahri(), None).unwrap();
+        let unknown = parse_item_build(&ahri(), None, RIFT).unwrap();
         assert_eq!(unknown.starting[0], vec![(1056, 1), (2003, 2)]);
     }
 
     #[test]
-    fn 구조가_다르면_none() {
-        assert!(parse_item_build(&json!({}), None).is_none());
-        assert!(parse_item_build(&Value::Null, None).is_none());
+    fn 칼바람은_칼바람_묶음_포지션은_무시() {
+        let aram = parse_item_build(&ahri(), Some("middle"), ARAM).unwrap();
+        assert_eq!(aram.starting, vec![vec![(3112, 1)], vec![(3802, 1)]]);
+        assert_eq!(aram.stages[0], vec![6655, 6653, 6656]);
+        assert_eq!(parse_item_build(&ahri(), None, ARAM).unwrap(), aram);
+    }
+
+    #[test]
+    fn 특수_모드_묶음은_고르지_않는다() {
+        // 아리 픽스처의 맵 12 해시 모드({ad33a648}, mForceOverride) 아이템은 77xxxx 번대
+        let aram = parse_item_build(&ahri(), None, ARAM).unwrap();
+        let all: Vec<i64> = aram
+            .starting
+            .iter()
+            .flatten()
+            .map(|(id, _)| *id)
+            .chain(aram.stages.iter().flatten().copied())
+            .collect();
+        assert!(all.iter().all(|id| *id < 770_000));
+        let forced_only = json!({ "x": { "__type": "ItemRecommendationOverrideSet", "mOverrides": [
+            { "mForceOverride": true, "mOverrideContexts": [{ "mMapID": 12, "mModeNameStringId": "ARAM" }], "mRecItemRanges": [{ "items": ["Items/1"] }] }
+        ]}});
+        assert!(
+            parse_item_build(&forced_only, None, ARAM)
+                .unwrap()
+                .stages
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn 그_맵_추천이_없으면_빈_묶음_구조가_다르면_none() {
+        assert!(parse_item_build(&json!({}), None, RIFT).is_none());
+        assert!(parse_item_build(&Value::Null, None, ARAM).is_none());
         let aram_only = json!({ "x": { "__type": "ItemRecommendationOverrideSet", "mOverrides": [
             { "mOverrideContexts": [{ "mMapID": 12, "mModeNameStringId": "ARAM" }], "mRecItemRanges": [{ "items": ["Items/1"] }] }
         ]}});
-        assert!(parse_item_build(&aram_only, None).is_none());
+        let rift = parse_item_build(&aram_only, None, RIFT).unwrap();
+        assert!(rift.starting.is_empty() && rift.stages.is_empty());
+        let rift_only = json!({ "x": { "__type": "ItemRecommendationOverrideSet", "mOverrides": [
+            { "mOverrideContexts": [{ "mMapID": 11, "mModeNameStringId": "CLASSIC" }], "mRecItemRanges": [{ "items": ["Items/1"] }] }
+        ]}});
+        let aram = parse_item_build(&rift_only, None, ARAM).unwrap();
+        assert!(aram.starting.is_empty() && aram.stages.is_empty());
     }
 
     #[test]

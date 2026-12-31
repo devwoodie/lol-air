@@ -3,6 +3,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+// 로고 글꼴: 매칭 시간 같은 숫자 강조에만 (라틴 700, 약 17KB)
+import "@fontsource/exo-2/latin-700.css";
 import "./styles.css";
 
 const queryClient = new QueryClient({

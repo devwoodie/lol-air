@@ -9,6 +9,7 @@ import { MatchSettingsRows } from "./MatchSettingsRows";
 import { ReleaseNotesRow } from "./ReleaseNotesRow";
 import { RuneAutoApplyRow } from "./RuneAutoApplyRow";
 import { FlashKeyRow } from "./FlashKeyRow";
+import { LpChangeNotifyRow } from "./LpChangeNotifyRow";
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -30,6 +31,7 @@ export function SettingsPage() {
           <MatchSettingsRows detailed />
           <RuneAutoApplyRow detailed />
           <FlashKeyRow />
+          <LpChangeNotifyRow />
         </SettingsSection>
         <SettingsSection title="일반">
           <AutostartRow />

@@ -11,9 +11,11 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{App, AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_notification::NotificationExt;
 
+use crate::clock::now_millis;
 use crate::lcu::api;
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
+use crate::matchmaking::search::{QueueSearchState, tray_search_line};
 use crate::settings::model::{AutoAcceptPatch, RuneAutoApplyPatch, Settings, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 
@@ -244,10 +246,15 @@ fn toggle(app: &AppHandle, toggle: Toggle) {
     });
 }
 
-/// 연결 상태·소환사 이름·설정에 맞춰 메뉴 첫 줄·체크·툴팁을 맞춘다
+/// 연결 상태·소환사 이름·설정에 맞춰 메뉴 첫 줄·체크·툴팁을 맞춘다. 매칭 중이면 첫 줄·툴팁은 "매칭 중 N분"
 pub async fn refresh(app: AppHandle) {
     let lcu = app.state::<LcuState>();
     let status = lcu.status().await;
+    let searching = app
+        .state::<QueueSearchState>()
+        .current()
+        .await
+        .map(|search| tray_search_line(now_millis().saturating_sub(search.started_at) / 1000));
     let game_name = match (status, lcu.client().await) {
         (ConnectionStatus::Connected, Some(client)) => api::fetch_current_summoner(&client)
             .await
@@ -257,16 +264,22 @@ pub async fn refresh(app: AppHandle) {
     };
     let settings = app.state::<SettingsState>().get().await;
     if let Some(menu) = app.try_state::<TrayMenu>() {
-        let _ = menu
-            .status
-            .set_text(status_line(status, game_name.as_deref()));
+        let _ = menu.status.set_text(
+            searching
+                .clone()
+                .unwrap_or_else(|| status_line(status, game_name.as_deref())),
+        );
         let _ = menu.auto_accept.set_checked(settings.auto_accept.enabled);
         let _ = menu
             .rune_auto_apply
             .set_checked(settings.rune_auto_apply.enabled);
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_tooltip(Some(tooltip(status)));
+        let text = searching.map_or_else(
+            || tooltip(status).to_owned(),
+            |line| format!("LOL.AIR · {line}"),
+        );
+        let _ = tray.set_tooltip(Some(text));
     }
 }
 

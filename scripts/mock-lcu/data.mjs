@@ -29,12 +29,16 @@ const RECOMMENDED = [
 
 const perkById = new Map(PERKS.map((perk) => [perk.id, perk]));
 
+const HOWLING_ABYSS = 12;
+
 /**
  * GET /lol-perks/v1/recommended-pages/... 응답. 실제 응답 모양은 확인 필요라
  * perks 객체 배열 + primaryPerkStyleId / secondaryPerkStyleId 모양으로 준다.
+ * 칼바람(맵 12)은 다른 추천이 오는 걸 보이려고 순서를 바꿔 준다(마법 → 영감 → 지배).
  */
-export function recommendedPages(championId, position) {
-  return RECOMMENDED.map(({ primary, sub, perks }) => ({
+export function recommendedPages(championId, position, mapId = 11) {
+  const pages = mapId === HOWLING_ABYSS ? [...RECOMMENDED.slice(1), RECOMMENDED[0]] : RECOMMENDED;
+  return pages.map(({ primary, sub, perks }) => ({
     championId,
     position,
     isDefaultPosition: true,

@@ -1,5 +1,6 @@
 import { House } from "lucide-react";
 import { PageLayout } from "../../components/PageLayout";
+import { QueueSearchBanner } from "../matchmaking/QueueSearchBanner";
 import { ReadyCheckBanner } from "../matchmaking/ReadyCheckBanner";
 import { useConnectionStore } from "../connection/store";
 import { WaitingScreen } from "../connection/WaitingScreen";
@@ -21,6 +22,7 @@ export function HomePage() {
 
   return (
     <PageLayout title="홈" icon={House}>
+      <QueueSearchBanner />
       <ReadyCheckBanner />
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
         <SummonerView />

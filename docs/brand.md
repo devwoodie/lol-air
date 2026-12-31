@@ -48,6 +48,8 @@
 
 **Pretendard** (OFL). `pretendard` 패키지의 가변 글꼴 dynamic subset(woff2)을 데스크톱 `main.tsx`, 웹 `app/_components/RootDocument.tsx`(한국어·영어 루트 레이아웃 공용)에서 불러온다.
 
+숫자 강조(홈 상단 "매칭 중" 경과 시간)에만 로고 글꼴 **Exo 2** 700 을 쓴다. 데스크톱 `main.tsx` 에서 `@fontsource/exo-2/latin-700.css`(라틴만, 약 17KB, OFL)를 불러오고 Tailwind 에서는 `font-logo`.
+
 ## 파비콘·OG 이미지
 
 | 위치                               | 내용                                              |

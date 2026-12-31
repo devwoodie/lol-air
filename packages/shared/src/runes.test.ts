@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ChampSelectViewSchema,
+  ChampionRecordSchema,
   ChampionDetailsSchema,
   ItemBuildSchema,
   RuneStyleSchema,
@@ -24,6 +25,23 @@ describe("챔피언 선택 스키마", () => {
         spells: null,
       }).active,
     ).toBe(false);
+  });
+
+  it("맵: 칼바람은 그대로, 없거나 모르는 값은 협곡", () => {
+    const base = {
+      active: true,
+      championId: 103,
+      championName: "아리",
+      position: null,
+      locked: true,
+      recommendations: [],
+      appliedIndex: null,
+      error: null,
+      spells: null,
+    };
+    expect(ChampSelectViewSchema.parse({ ...base, map: "howlingAbyss" }).map).toBe("howlingAbyss");
+    expect(ChampSelectViewSchema.parse(base).map).toBe("summonersRift");
+    expect(ChampSelectViewSchema.parse({ ...base, map: "tft" }).map).toBe("summonersRift");
   });
 
   it("추천과 칸 가득 참 오류", () => {
@@ -98,6 +116,18 @@ describe("챔피언 선택 스키마", () => {
     expect(
       ItemBuildSchema.safeParse({ starting: [[{ item: rune(1, "x"), count: 0 }]], stages: [] })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe("내 챔피언 기록 스키마", () => {
+  it("판수·승패·KDA(없으면 null)", () => {
+    expect(ChampionRecordSchema.parse({ games: 5, wins: 3, losses: 2, kda: "3.2" }).kda).toBe(
+      "3.2",
+    );
+    expect(ChampionRecordSchema.parse({ games: 0, wins: 0, losses: 0, kda: null }).kda).toBeNull();
+    expect(
+      ChampionRecordSchema.safeParse({ games: -1, wins: 0, losses: 0, kda: null }).success,
     ).toBe(false);
   });
 });

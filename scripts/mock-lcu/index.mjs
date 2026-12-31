@@ -9,6 +9,7 @@ import {
   myChampionId,
   mySpells,
   setMySelection,
+  startAramChampSelect,
   startChampSelect,
 } from "./champ-select.mjs";
 import {
@@ -28,6 +29,8 @@ import {
   CURRENT_PAGE_PATH,
   GAME_DATA_PATH,
   GAMEFLOW_PHASE_PATH,
+  GAMEFLOW_SESSION_PATH,
+  QUEUE_SEARCH_PATH,
   GAME_VERSION_PATH,
   MATCH_GAME_PATH,
   MATCH_LIST_PATH,
@@ -58,6 +61,12 @@ import {
   everyoneReady,
   expireReadyCheck,
   gameflowPhase,
+  gameflowSession,
+  applyGameResult,
+  cancelSearch,
+  searchBody,
+  setPendingResult,
+  startSearch,
   initialState,
   isReadyCheckPending,
   lose,
@@ -70,6 +79,12 @@ import {
 
 const LOCKFILE_DIR = join(tmpdir(), "lol-air-mock");
 const LOCKFILE = join(LOCKFILE_DIR, "lockfile");
+
+/** 게임이 끝나고 LP 가 바뀌기까지 (실제로도 늦게 갱신될 수 있다), EndOfGame 이 끝나기까지 */
+const LP_UPDATE_DELAY_MS = 5_000;
+const END_OF_GAME_MS = 8_000;
+/** 매칭 찾는 중 search 이벤트 간격 (실제 클라이언트처럼 매초) */
+const SEARCH_TICK_MS = 1_000;
 
 /** 수락 창 시간 */
 const READY_CHECK_TIMEOUT_MS = 10_000;
@@ -88,6 +103,8 @@ let games = Array.from({ length: RECENT_GAMES }, (_, index) =>
 let addedGames = 0;
 let server = null;
 let busy = false;
+/** [q] 매칭 찾는 중 매초 이벤트 */
+let searchTicker = null;
 const timers = new Set();
 
 const print = (line) => process.stdout.write(`${line}\n`);
@@ -155,6 +172,15 @@ const routes = [
   ],
   ["POST", exact(ACCEPT_PATH), acceptByApp],
   ["GET", exact(GAMEFLOW_PHASE_PATH), () => ok(gameflowPhase(state))],
+  ["GET", exact(GAMEFLOW_SESSION_PATH), () => ok(gameflowSession(state))],
+  [
+    "GET",
+    exact(QUEUE_SEARCH_PATH),
+    () => {
+      const body = searchBody(state, Date.now());
+      return body ? ok(body) : notFound("Not searching");
+    },
+  ],
   // 실제 클라이언트 응답 모양(문자열)은 확인 필요
   ["GET", exact(GAME_VERSION_PATH), () => ok("16.24.735.1234")],
   [
@@ -171,7 +197,8 @@ const routes = [
   [
     "GET",
     /^\/lol-perks\/v1\/recommended-pages\/champion\/(\d+)\/position\/([a-z]*)\/map\/(\d+)$/,
-    ({ params: [championId, position] }) => ok(recommendedPages(Number(championId), position)),
+    ({ params: [championId, position, mapId] }) =>
+      ok(recommendedPages(Number(championId), position, Number(mapId))),
   ],
   ["GET", exact(`${GAME_DATA_PATH}/perks.json`), () => ok(PERKS)],
   ["GET", exact(`${GAME_DATA_PATH}/perkstyles.json`), () => ok(perkStylesBody())],
@@ -257,15 +284,18 @@ function printUsage() {
   print("");
   summary().forEach((line) => print(`  ${line}`));
   print("");
-  print("키: [w] 승리 +18LP  [l] 패배 -16LP  [u] 솔랭 배치 전 토글  [i] 프로필 아이콘 바꾸기");
+  print("키: [w] 승리 +18LP  [l] 패배 -16LP (게임 중이면 결과만 정하고 [e] 로 끝낼 때 반영)");
+  print("    [u] 솔랭 배치 전 토글  [i] 프로필 아이콘 바꾸기");
+  print("    [q] 매칭 시작/취소(찾는 중 시간이 매초 늘어남)");
   print("    [r] 게임 잡힘(10초 안에 수락 안 하면 만료)  [x] 클라이언트에서 직접 거절");
   print(
     "    [c] 챔피언 선택 시작(미드)  [p] 내 챔피언 고정(아리 ↔ 신드라)  [e] 챔피언 선택 끝 / 게임 끝",
   );
+  print("    [a] 칼바람 챔피언 선택 시작(아리로 바로 정해짐, 맵 12)");
   print("    [g] 게임 시작(챔피언 선택 중이면 끝내고 게임 중으로)");
   print("    [s] 내 스펠 바꾸기(사람이 클라이언트에서 바꾼 것처럼)  [f] 룬 페이지 칸 가득 토글");
   print("    [m] 새 경기 하나 추가(게임이 끝난 것처럼, 앱 전적 목록 갱신 확인용)");
-  print("    [d] 연결 끊기/다시 켜기  [q] 종료");
+  print("    [d] 연결 끊기/다시 켜기  Ctrl+C 종료");
 }
 
 function update(next, uri, body, label) {
@@ -274,11 +304,40 @@ function update(next, uri, body, label) {
   print(`${label} → ${uri === SUMMONER_PATH ? summary()[0] : summary()[1]}`);
 }
 
+/** [q] 매칭 시작 / 취소 */
+function toggleSearch() {
+  if (state.searchStartedAt !== null) {
+    stopSearch("매칭 취소");
+    return;
+  }
+  if (state.champSelect || state.inGame)
+    return print("챔피언 선택·게임 중에는 매칭을 시작할 수 없습니다.");
+  state = startSearch(state, Date.now());
+  server?.publish(QUEUE_SEARCH_PATH, searchBody(state, Date.now()), "Create");
+  server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+  searchTicker = setInterval(
+    () => server?.publish(QUEUE_SEARCH_PATH, searchBody(state, Date.now()), "Update"),
+    SEARCH_TICK_MS,
+  );
+  print("매칭 시작 → 찾는 중 (예상 3:00). [q] 로 취소, [r] 로 게임 잡힘");
+}
+
+function stopSearch(label) {
+  if (state.searchStartedAt === null) return;
+  clearInterval(searchTicker);
+  searchTicker = null;
+  state = cancelSearch(state);
+  server?.publish(QUEUE_SEARCH_PATH, null, "Delete");
+  server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+  print(`${label} → 찾는 중 아님`);
+}
+
 function matchFound() {
   if (state.readyCheck) {
     print(`이미 수락 창이 있습니다 (${describeReadyCheck(state)})`);
     return;
   }
+  stopSearch("게임 잡힘");
   setReadyCheck(startReadyCheck(state), "게임 잡힘");
   later(READY_CHECK_TIMEOUT_MS, () => {
     if (!isReadyCheckPending(state)) return;
@@ -327,7 +386,14 @@ function champSelectAction(key) {
   if (key === "c") {
     if (state.champSelect) return print("이미 챔피언 선택 중입니다. [e] 로 끝내세요.");
     if (state.inGame) setInGame(false, "게임 끝");
+    state = { ...state, queue: "ranked" };
     return setChampSelect(startChampSelect(), "Create", "챔피언 선택 시작(미드)");
+  }
+  if (key === "a") {
+    if (state.champSelect) return print("이미 챔피언 선택 중입니다. [e] 로 끝내세요.");
+    if (state.inGame) setInGame(false, "게임 끝");
+    state = { ...state, queue: "aram" };
+    return setChampSelect(startAramChampSelect(), "Create", "칼바람 챔피언 선택 시작");
   }
   if (key === "g") {
     // 챔피언 선택 중이면 끝내고 게임 시작
@@ -335,12 +401,41 @@ function champSelectAction(key) {
     if (state.inGame) return print("이미 게임 중입니다. [e] 로 게임을 끝내세요.");
     return setInGame(true, "게임 시작");
   }
-  if (key === "e" && !state.champSelect && state.inGame) return setInGame(false, "게임 끝");
+  if (key === "e" && !state.champSelect && state.inGame) return endGame();
   if (!state.champSelect) return print("챔피언 선택 중이 아닙니다. [c] 로 시작하세요.");
   if (key === "p")
     return setChampSelect(lockNextChampion(state.champSelect), "Update", "챔피언 고정");
   if (key === "s") return changeSpells(cycleSpells(state.champSelect), "사람이 클라이언트에서");
   return setChampSelect(null, "Delete", "챔피언 선택 끝");
+}
+
+/** [e] 게임 끝: EndOfGame → 조금 뒤 정해 둔 결과(없으면 승리)를 LP 에 반영 → 다시 None */
+function endGame() {
+  state = { ...state, inGame: false, endOfGame: true };
+  server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+  const result = state.pendingResult === "lose" ? "패배" : "승리";
+  print(`게임 끝 → EndOfGame. ${LP_UPDATE_DELAY_MS / 1000}초 뒤 ${result} LP 반영`);
+  setTimeout(() => {
+    state = applyGameResult(state);
+    server?.publish(RANKED_PATH, rankedStatsBody(state));
+    print(`LP 반영(${result}) → ${summary()[1]}`);
+  }, LP_UPDATE_DELAY_MS);
+  setTimeout(() => {
+    state = { ...state, endOfGame: false };
+    server?.publish(GAMEFLOW_PHASE_PATH, gameflowPhase(state));
+    print(`게임 끝 화면 닫힘 → 게임 단계 ${gameflowPhase(state)}`);
+  }, END_OF_GAME_MS);
+}
+
+/** [w]/[l] 게임 중이면 결과만 정하고, 아니면 바로 LP 반영 */
+function result(kind) {
+  if (state.inGame) {
+    state = setPendingResult(state, kind);
+    print(`게임 결과를 ${kind === "win" ? "승리" : "패배"}로 정함 → [e] 로 게임을 끝내면 LP 반영`);
+    return;
+  }
+  if (kind === "win") update(win(state), RANKED_PATH, rankedStatsBody, "승리");
+  else update(lose(state), RANKED_PATH, rankedStatsBody, "패배");
 }
 
 /** [m] 방금 끝난 경기 하나를 더하고, 게임이 끝난 것처럼 알린다 */
@@ -367,13 +462,15 @@ function addMatch() {
 }
 
 const ACTIONS = {
-  w: () => update(win(state), RANKED_PATH, rankedStatsBody, "승리"),
-  l: () => update(lose(state), RANKED_PATH, rankedStatsBody, "패배"),
+  w: () => result("win"),
+  l: () => result("lose"),
+  q: toggleSearch,
   u: () => update(toggleUnranked(state), RANKED_PATH, rankedStatsBody, "배치 전 토글"),
   i: () => update(nextIcon(state), SUMMONER_PATH, (s) => s.summoner, "아이콘"),
   r: matchFound,
   x: declineByUser,
   c: () => champSelectAction("c"),
+  a: () => champSelectAction("a"),
   p: () => champSelectAction("p"),
   e: () => champSelectAction("e"),
   s: () => champSelectAction("s"),
@@ -401,7 +498,7 @@ async function shutdown() {
 }
 
 async function handleKey(key) {
-  if (key === "q" || key === "\u0003") return shutdown();
+  if (key === "\u0003") return shutdown();
   const action = ACTIONS[key.toLowerCase()];
   if (!action) return;
   if (!server && key.toLowerCase() !== "d") {

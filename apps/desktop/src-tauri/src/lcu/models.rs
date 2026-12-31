@@ -16,7 +16,7 @@ pub struct Summoner {
 }
 
 /// 큐 하나의 랭크. 배치 전이면 tier 가 None.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueRank {
     pub tier: Option<String>,
@@ -27,7 +27,7 @@ pub struct QueueRank {
 }
 
 /// `GET /lol-ranked/v1/current-ranked-stats` 에서 솔로·자유 랭크만
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RankedStats {
     pub solo: Option<QueueRank>,

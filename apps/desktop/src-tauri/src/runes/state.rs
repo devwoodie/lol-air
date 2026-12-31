@@ -7,6 +7,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::RwLock;
 
+use crate::game_mode::{GAMEFLOW_SESSION_PATH, GameMap, parse_game_map};
 use crate::lcu::client::LcuClient;
 use crate::lcu::events::LcuEvent;
 use crate::lcu::watcher::LcuState;
@@ -26,9 +27,6 @@ use super::view::{ChampSelectView, build_recommendations, build_spells_view, nee
 pub const CHAMP_SELECT_CHANGED_EVENT: &str = "champselect://changed";
 pub const RUNES_APPLIED_EVENT: &str = "runes://applied";
 
-/// 소환사의 협곡
-const SUMMONERS_RIFT_MAP_ID: i64 = 11;
-
 /// 챔피언을 확정하면 자동으로 쓰는 추천 (1번)
 const AUTO_APPLY_INDEX: usize = 0;
 
@@ -42,6 +40,8 @@ struct Inner {
     runes_applied_for: Option<i64>,
     flash_applied_for: Option<i64>,
     game_data: Option<Arc<GameData>>,
+    /// 이번 챔피언 선택의 맵 (한 번 받아 둔다, 챔피언 선택이 끝나면 비움)
+    map: Option<GameMap>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -57,11 +57,12 @@ pub struct RunesState {
     inner: RwLock<Inner>,
 }
 
-fn recommended_path(champion_id: i64, position: Option<&str>) -> String {
-    // 포지션을 모르면 "none" (확인 필요)
+/// 추천 룬 요청 주소. 포지션을 모르거나 칼바람(포지션 없음)이면 "none" (확인 필요)
+fn recommended_path(champion_id: i64, position: Option<&str>, map: GameMap) -> String {
+    let position = position.filter(|_| map.has_positions()).unwrap_or("none");
     format!(
-        "/lol-perks/v1/recommended-pages/champion/{champion_id}/position/{}/map/{SUMMONERS_RIFT_MAP_ID}",
-        position.unwrap_or("none")
+        "/lol-perks/v1/recommended-pages/champion/{champion_id}/position/{position}/map/{}",
+        map.map_id()
     )
 }
 
@@ -109,6 +110,21 @@ impl RunesState {
             .unwrap_or_default()
     }
 
+    /// 이번 챔피언 선택의 맵. 받아 둔 게 없으면 gameflow session 에서 (못 받으면 협곡, 다음에 다시)
+    async fn game_map(&self, client: &LcuClient) -> GameMap {
+        if let Some(map) = self.inner.read().await.map {
+            return map;
+        }
+        match client.get_json(GAMEFLOW_SESSION_PATH).await {
+            Ok(session) => {
+                let map = parse_game_map(&session);
+                self.inner.write().await.map = Some(map);
+                map
+            }
+            Err(_) => GameMap::default(),
+        }
+    }
+
     /// 세션이 바뀜: 챔피언·포지션이 바뀌었을 때만 추천을 다시 받는다.
     async fn update_pick(&self, app: &AppHandle, client: &LcuClient, pick: MyPick) {
         let data = self.game_data(Some(client)).await.unwrap_or_default();
@@ -127,9 +143,10 @@ impl RunesState {
             .map(|pair| build_spells_view(pair, &data.spells));
 
         if refresh {
+            let map = self.game_map(client).await;
             let pages = match pick.champion_id {
                 Some(id) => client
-                    .get_json(&recommended_path(id, pick.position.as_deref()))
+                    .get_json(&recommended_path(id, pick.position.as_deref(), map))
                     .await
                     .map(|value| parse_recommended(&value))
                     .unwrap_or_default(),
@@ -142,6 +159,7 @@ impl RunesState {
                 champion_id: pick.champion_id,
                 champion_name: pick.champion_id.map(|id| data.champion_name(id)),
                 position: pick.position.clone(),
+                map,
                 locked: pick.locked,
                 recommendations,
                 spells,
@@ -270,5 +288,26 @@ pub async fn handle_session_event(app: &AppHandle, event: &LcuEvent) {
 pub async fn handle_gameflow_phase(app: &AppHandle, phase: &Value) {
     if phase.as_str() != Some("ChampSelect") {
         app.state::<RunesState>().reset(app).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 추천_룬_주소는_맵에_맞게_칼바람은_포지션_없음() {
+        assert_eq!(
+            recommended_path(103, Some("middle"), GameMap::SummonersRift),
+            "/lol-perks/v1/recommended-pages/champion/103/position/middle/map/11"
+        );
+        assert_eq!(
+            recommended_path(103, None, GameMap::SummonersRift),
+            "/lol-perks/v1/recommended-pages/champion/103/position/none/map/11"
+        );
+        assert_eq!(
+            recommended_path(103, Some("middle"), GameMap::HowlingAbyss),
+            "/lol-perks/v1/recommended-pages/champion/103/position/none/map/12"
+        );
     }
 }

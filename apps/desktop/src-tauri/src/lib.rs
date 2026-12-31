@@ -3,9 +3,11 @@ mod champion;
 mod clock;
 mod commands;
 mod error_body;
+mod game_mode;
 mod lcu;
 mod links;
 mod live;
+mod lp;
 mod matches;
 mod matchmaking;
 mod patch;
@@ -63,6 +65,8 @@ pub fn run() {
         .manage(RunesState::default())
         .manage(ChampionState::default())
         .manage(MatchesState::default())
+        .manage(matchmaking::search::QueueSearchState::default())
+        .manage(lp::tracker::LpTracker::default())
         .manage(SearchState::default())
         .manage(releases::ReleaseNotesState::default())
         .setup(move |app| {
@@ -103,6 +107,8 @@ pub fn run() {
             commands::get_item_build,
             commands::get_recent_matches,
             commands::get_match_detail,
+            commands::get_champion_record,
+            commands::get_queue_search,
             commands::search_summoner,
             commands::search_matches,
             commands::search_match_detail,

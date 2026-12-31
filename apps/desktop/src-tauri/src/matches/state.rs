@@ -9,8 +9,10 @@ use tokio::sync::{Mutex, RwLock};
 use crate::error_body::{ErrorKind, serialize_as_error_body};
 use crate::lcu::client::LcuClient;
 
+use super::champion_record::{CHAMPION_RECORD_PATH, ChampionRecord, champion_record};
 use super::parse::{parse_game, parse_games};
 use super::view::{Lookups, MatchDetail, MatchSummary, build_detail, build_summary};
+use crate::game_mode::GameMap;
 
 /// 최근 20판 (확인 필요)
 pub const RECENT_MATCHES_PATH: &str =
@@ -72,6 +74,26 @@ impl MatchesState {
         // 최근 경기 먼저
         summaries.sort_by_key(|m| std::cmp::Reverse(m.created_at));
         Ok(summaries)
+    }
+
+    /// 그 챔피언의 최근 기록 (최근 50판에서 그 맵 경기만)
+    pub async fn champion_record(
+        &self,
+        client: &LcuClient,
+        my_puuid: Option<&str>,
+        champion_id: i64,
+        map: GameMap,
+    ) -> Result<ChampionRecord, MatchError> {
+        let value = client
+            .get_json(CHAMPION_RECORD_PATH)
+            .await
+            .map_err(|_| MatchError::Unavailable)?;
+        Ok(champion_record(
+            &parse_games(&value),
+            my_puuid,
+            champion_id,
+            map,
+        ))
     }
 
     pub async fn detail(

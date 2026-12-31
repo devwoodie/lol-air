@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUTO_ACCEPT_DELAY_SEC,
   DEFAULT_SETTINGS,
+  QueueSearchSchema,
   ReadyCheckEventSchema,
   SettingsSchema,
 } from "./settings";
@@ -13,7 +14,26 @@ describe("설정 스키마", () => {
       matchFoundNotify: { enabled: true },
       runeAutoApply: { enabled: true },
       flashKey: "keep",
+      lpChangeNotify: { enabled: true },
     });
+  });
+
+  it("LP 변화 알림: 없으면 켜짐(예전 값 호환), 끈 값은 그대로", () => {
+    const { lpChangeNotify: _omit, ...old } = DEFAULT_SETTINGS;
+    expect(SettingsSchema.parse(old).lpChangeNotify).toEqual({ enabled: true });
+    expect(
+      SettingsSchema.parse({ ...DEFAULT_SETTINGS, lpChangeNotify: { enabled: false } })
+        .lpChangeNotify,
+    ).toEqual({ enabled: false });
+  });
+
+  it("매칭 대기: 찾는 중이면 시작 시각·예상, 아니면 null", () => {
+    expect(QueueSearchSchema.parse({ startedAt: 1, estimatedSec: null })).toEqual({
+      startedAt: 1,
+      estimatedSec: null,
+    });
+    expect(QueueSearchSchema.parse(null)).toBeNull();
+    expect(QueueSearchSchema.safeParse({ startedAt: "x" }).success).toBe(false);
   });
 
   it("점멸 위치는 keep·D·F 만", () => {
@@ -39,6 +59,7 @@ describe("설정 스키마", () => {
       matchFoundNotify: { enabled: false },
       runeAutoApply: { enabled: false },
       flashKey: "F",
+      lpChangeNotify: { enabled: true },
     });
   });
 

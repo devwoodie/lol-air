@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { onReadyCheck } from "../../lib/tauri";
+import { BAR_EXIT_MS } from "../../components/StatusBar";
 import { ReadyCheckBanner } from "./ReadyCheckBanner";
 import { useReadyCheckStore } from "./store";
 import { useReadyCheckSync } from "./useReadyCheckSync";
@@ -46,18 +47,24 @@ describe("게임 잡힘 상태 한 줄", () => {
     render(<Harness />);
     act(() => emit({ state: "InProgress", playerResponse: "None", autoAcceptAt: NOW + 2_000 }));
     expect(screen.getByRole("status")).toHaveTextContent("게임을 찾았어요 · 2초 뒤 자동 수락");
+    // 잡힘은 진한 바 + 한 번 빛남
+    expect(screen.getByRole("status")).toHaveAttribute("data-tone", "found");
 
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getByRole("status")).toHaveTextContent("1초 뒤 자동 수락");
 
     act(() => emit({ state: "InProgress", playerResponse: "Accepted" }));
     expect(screen.getByRole("status")).toHaveTextContent("수락했어요");
+    expect(screen.getByRole("status")).toHaveAttribute("data-tone", "result");
 
     // 수락 창이 바로 닫혀도 "수락했어요" 는 잠시 남는다
     act(() => emit({ state: "None", playerResponse: "None" }));
     expect(screen.getByRole("status")).toHaveTextContent("수락했어요");
 
     act(() => vi.advanceTimersByTime(4_000));
+    // 사라지는 애니메이션 동안만 남는다
+    expect(screen.getByRole("status")).toHaveClass("animate-bar-out");
+    act(() => vi.advanceTimersByTime(BAR_EXIT_MS));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -75,10 +82,12 @@ describe("게임 잡힘 상태 한 줄", () => {
     expect(screen.getByRole("status")).toHaveTextContent("거절했어요");
   });
 
-  it("응답 없이 수락 창이 끝나면 바로 사라진다", () => {
+  it("응답 없이 수락 창이 끝나면 바로 사라진다 (사라지는 애니메이션 200ms)", () => {
     render(<Harness />);
     act(() => emit({ state: "InProgress", playerResponse: "None" }));
     act(() => emit({ state: "Invalid", playerResponse: "None" }));
+    expect(screen.getByRole("status")).toHaveClass("animate-bar-out");
+    act(() => vi.advanceTimersByTime(BAR_EXIT_MS));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

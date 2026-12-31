@@ -52,7 +52,13 @@ vi.mock("./lib/tauri", () => ({
   gameVersion: vi.fn(),
   runesApi: { champSelect: vi.fn(), apply: vi.fn(), styles: vi.fn() },
   onChampSelectChanged: vi.fn(),
-  championApi: { details: vi.fn(), itemBuild: vi.fn() },
+  championApi: {
+    details: vi.fn(),
+    itemBuild: vi.fn(),
+    record: vi.fn(async () => ({ games: 0, wins: 0, losses: 0, kda: null })),
+  },
+  queueSearchApi: { current: vi.fn(async () => null) },
+  onQueueSearch: vi.fn(() => () => {}),
   matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
   searchApi: { summoner: vi.fn(), matches: vi.fn(), detail: vi.fn() },
   releaseNotesApi: { list: vi.fn(), openReleasesPage: vi.fn() },
@@ -173,6 +179,7 @@ const ARI_CHAMP_SELECT = {
   championId: 103,
   championName: "아리",
   position: "middle",
+  map: "summonersRift",
   locked: true,
   recommendations: [
     recommendation(0, [8112, "감전"], [8100, "지배"]),
@@ -260,6 +267,7 @@ beforeEach(() => {
     autoAccept: { ...DEFAULT_SETTINGS.autoAccept, ...patch.autoAccept },
     matchFoundNotify: { ...DEFAULT_SETTINGS.matchFoundNotify, ...patch.matchFoundNotify },
     runeAutoApply: { ...DEFAULT_SETTINGS.runeAutoApply, ...patch.runeAutoApply },
+    lpChangeNotify: { ...DEFAULT_SETTINGS.lpChangeNotify, ...patch.lpChangeNotify },
     flashKey: patch.flashKey ?? DEFAULT_SETTINGS.flashKey,
   }));
   vi.mocked(runesApi.champSelect).mockResolvedValue(INACTIVE_CHAMP_SELECT);
@@ -649,6 +657,18 @@ describe("설정", () => {
     expect(within(features).getByRole("radiogroup", { name: "점멸 위치" })).toBeInTheDocument();
   });
 
+  it("LP 변화 알림: 기본 켜짐, 끄면 저장", async () => {
+    openSettings();
+    const features = screen.getByRole("region", { name: "기능" });
+    const toggle = await within(features).findByRole("switch", { name: "LP 변화 알림" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith({ lpChangeNotify: { enabled: false } }),
+    );
+  });
+
   it("제목과 내용이 같은 가운데 칸에 있다", () => {
     openSettings();
     const column = screen.getByRole("heading", { level: 1, name: "설정" }).parentElement;
@@ -754,6 +774,7 @@ describe("매칭 설정", () => {
         matchFoundNotify: { enabled: false },
         runeAutoApply: { enabled: true },
         flashKey: "keep",
+        lpChangeNotify: { enabled: true },
       }),
     );
     // 쿼리 갱신은 다음 틱에 화면에 반영된다
@@ -868,6 +889,29 @@ describe("선택 챔피언 화면", () => {
     expect(within(header).getByText("챔피언 선택 중")).toBeInTheDocument();
   });
 
+  it("내 챔피언 기록: 그 챔피언·그 맵, 없으면 '최근 기록이 없어요'", async () => {
+    vi.mocked(championApi.record).mockResolvedValue({ games: 5, wins: 3, losses: 2, kda: "3.2" });
+    await championScreen();
+    const header = screen.getByRole("region", { name: "선택 챔피언" });
+    expect(await within(header).findByText("최근 5판 3승 2패 · KDA 3.2")).toBeInTheDocument();
+    expect(championApi.record).toHaveBeenCalledWith(103, "summonersRift");
+  });
+
+  it("기록이 없으면 '최근 기록이 없어요', 칼바람은 칼바람 기록을 요청", async () => {
+    vi.mocked(championApi.record).mockResolvedValue({ games: 0, wins: 0, losses: 0, kda: null });
+    await championScreen({ ...ARI_CHAMP_SELECT, map: "howlingAbyss", position: null });
+    const header = screen.getByRole("region", { name: "선택 챔피언" });
+    expect(await within(header).findByText("최근 기록이 없어요")).toBeInTheDocument();
+    expect(championApi.record).toHaveBeenCalledWith(103, "howlingAbyss");
+  });
+
+  it("칼바람이면 포지션 자리에 '칼바람 나락' 배지", async () => {
+    await championScreen({ ...ARI_CHAMP_SELECT, map: "howlingAbyss", position: null });
+    const header = screen.getByRole("region", { name: "선택 챔피언" });
+    expect(within(header).getByText("칼바람 나락")).toBeInTheDocument();
+    expect(within(header).queryByText("미드")).not.toBeInTheDocument();
+  });
+
   it("탭은 룬·아이템(기본) | 스킬 두 개, 화살표로 옮긴다", async () => {
     await championScreen();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["룬·아이템", "스킬"]);
@@ -910,6 +954,54 @@ describe("선택 챔피언 화면", () => {
       }),
     );
     expect(await screen.findByText("게임 중")).toBeInTheDocument();
+  });
+});
+
+describe("게임이 끝나면 홈으로", () => {
+  const phase = (data: string) =>
+    act(() => emitEvent({ uri: "/lol-gameflow/v1/gameflow-phase", eventType: "Update", data }));
+  const current = () => screen.getByRole("button", { name: "홈" });
+
+  async function playUntilInGame() {
+    await championScreen();
+    act(() => emitChampSelect(INACTIVE_CHAMP_SELECT));
+    phase("InProgress");
+    await screen.findByText("게임 중");
+  }
+
+  it("선택 챔피언 화면이면 게임 끝 단계가 처음 올 때 홈으로", async () => {
+    await playUntilInGame();
+    phase("PreEndOfGame");
+    await waitFor(() => expect(current()).toHaveAttribute("aria-current", "page"));
+  });
+
+  it("한 판에 한 번: 다시 선택 챔피언으로 가면 같은 게임 끝 단계에서는 그대로", async () => {
+    await playUntilInGame();
+    phase("WaitingForStats");
+    await waitFor(() => expect(current()).toHaveAttribute("aria-current", "page"));
+    fireEvent.click(screen.getByRole("button", { name: /아리|선택 챔피언/ }));
+    phase("EndOfGame");
+    expect(screen.getByRole("heading", { level: 1, name: "아리" })).toBeInTheDocument();
+  });
+
+  it("다른 메뉴를 보고 있었으면 그대로 둔다", async () => {
+    await playUntilInGame();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    phase("EndOfGame");
+    expect(screen.getByRole("button", { name: "설정" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("LP 가 바뀌면 최근 전적도 다시 받는다 (방금 끝난 경기가 늦게 올 수 있어서)", async () => {
+    await playUntilInGame();
+    phase("EndOfGame");
+    await waitFor(() => expect(current()).toHaveAttribute("aria-current", "page"));
+    const before = vi.mocked(matchesApi.recent).mock.calls.length;
+    act(() =>
+      emitEvent({ uri: "/lol-ranked/v1/current-ranked-stats", eventType: "Update", data: null }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(matchesApi.recent).mock.calls.length).toBeGreaterThan(before),
+    );
   });
 });
 
@@ -1035,7 +1127,20 @@ describe("아이템 탭", () => {
     expect(steps.map((step) => step.getAttribute("aria-label"))).toEqual(["1단계", "2단계"]);
     expect(steps[0]).toHaveTextContent("루덴의 메아리");
     expect(screen.getByText("Riot 게임 속 추천 아이템이에요")).toBeInTheDocument();
-    expect(championApi.itemBuild).toHaveBeenCalledWith(103, "middle");
+    expect(championApi.itemBuild).toHaveBeenCalledWith(103, "middle", "summonersRift");
+  });
+
+  it("칼바람이면 칼바람 추천을 포지션 없이 요청", async () => {
+    await championScreen({ ...ARI_CHAMP_SELECT, map: "howlingAbyss", position: "middle" });
+    await screen.findByRole("list", { name: "시작 아이템" });
+    expect(championApi.itemBuild).toHaveBeenCalledWith(103, null, "howlingAbyss");
+  });
+
+  it("그 맵 추천이 없으면 '추천 아이템이 없어요'", async () => {
+    vi.mocked(championApi.itemBuild).mockResolvedValue({ starting: [], stages: [] });
+    await championScreen({ ...ARI_CHAMP_SELECT, map: "howlingAbyss", position: null });
+    expect(await screen.findByText("추천 아이템이 없어요")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "시작 아이템" })).not.toBeInTheDocument();
   });
 
   it("못 받으면 빈 상태", async () => {

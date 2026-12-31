@@ -1,4 +1,4 @@
-import type { RuneInfo } from "@lol-air/shared";
+import type { GameMap, RuneInfo } from "@lol-air/shared";
 import { ShoppingBag } from "lucide-react";
 import { EmptyState } from "../../components/EmptyState";
 import { RuneIcon } from "../../components/RuneIcon";
@@ -27,11 +27,13 @@ function ItemIcon({ item, count = 1 }: { item: RuneInfo; count?: number }) {
 export function ItemsTab({
   championId,
   position,
+  map,
 }: {
   championId: number;
   position: string | null;
+  map: GameMap;
 }) {
-  const { data: build, isError, isPending } = useItemBuild(championId, position);
+  const { data: build, isError, isPending } = useItemBuild(championId, position, map);
   if (isError) {
     return (
       <EmptyState icon={ShoppingBag} title="추천 아이템을 불러오지 못했어요" preparing={false} />
@@ -39,6 +41,9 @@ export function ItemsTab({
   }
   if (isPending || !build) {
     return <p className="text-xs text-air-faint">추천 아이템을 불러오는 중이에요</p>;
+  }
+  if (build.starting.length === 0 && build.stages.length === 0) {
+    return <EmptyState icon={ShoppingBag} title="추천 아이템이 없어요" preparing={false} />;
   }
   return (
     <div className="flex flex-col gap-3">

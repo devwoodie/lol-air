@@ -41,8 +41,16 @@ export function initialState() {
     readyCheck: null,
     /** 챔피언 선택 세션. 없으면 null (GET 은 404) */
     champSelect: null,
+    /** 지금 큐: "ranked"(솔랭, 협곡) / "aram"(칼바람). [c]·[a] 로 바뀐다 */
+    queue: "ranked",
     /** [g] 로 게임 중 (gameflow InProgress) */
     inGame: false,
+    /** 게임이 막 끝남 (gameflow EndOfGame). LP 는 조금 늦게 바뀐다 */
+    endOfGame: false,
+    /** 게임 중 [w]/[l] 로 정한 결과. [e] 로 끝낼 때 반영 (없으면 승리) */
+    pendingResult: null,
+    /** [q] 매칭 찾는 중: 시작 시각(ms). 없으면 null */
+    searchStartedAt: null,
     perks: initialPerks(),
   };
 }
@@ -94,6 +102,17 @@ export function lose(state) {
   if (isUnranked(solo)) return { ...state, solo };
   const lowered = { ...solo, leaguePoints: solo.leaguePoints - LOSS_LP };
   return { ...state, solo: lowered.leaguePoints < 0 ? demote(lowered) : lowered };
+}
+
+/** 게임 중 [w]/[l]: 결과만 정해 두고 LP 는 게임이 끝날 때 */
+export function setPendingResult(state, result) {
+  return { ...state, pendingResult: result };
+}
+
+/** 정해 둔 결과(없으면 승리)를 LP 에 반영 */
+export function applyGameResult(state) {
+  const next = state.pendingResult === "lose" ? lose(state) : win(state);
+  return { ...next, pendingResult: null };
 }
 
 export function toggleUnranked(state) {
@@ -155,8 +174,49 @@ export function clearReadyCheck(state) {
 export function gameflowPhase(state) {
   if (state.champSelect) return "ChampSelect";
   if (state.inGame) return "InProgress";
+  if (state.endOfGame) return "EndOfGame";
+  if (state.searchStartedAt !== null && !state.readyCheck) return "Matchmaking";
   if (!state.readyCheck) return "None";
   return state.readyCheck.state === "EveryoneReady" ? "ChampSelect" : "ReadyCheck";
+}
+
+const QUEUES = {
+  ranked: { id: 420, mapId: 11, gameMode: "CLASSIC", type: "RANKED_SOLO_5x5" },
+  aram: { id: 450, mapId: 12, gameMode: "ARAM", type: "ARAM_UNRANKED_5x5" },
+};
+
+/** GET /lol-gameflow/v1/session (실제 응답의 일부 필드만. 필드 이름은 확인 필요) */
+export function gameflowSession(state) {
+  const queue = QUEUES[state.queue] ?? QUEUES.ranked;
+  return {
+    phase: gameflowPhase(state),
+    gameData: { queue },
+    map: { id: queue.mapId, gameMode: queue.gameMode },
+  };
+}
+
+// ── 매칭 찾는 중 (실제 LCU 의 /lol-matchmaking/v1/search 필드는 확인 필요) ──
+
+/** 예상 대기 시간(초) */
+const ESTIMATED_QUEUE_SEC = 180;
+
+export function startSearch(state, now) {
+  return { ...state, searchStartedAt: now };
+}
+
+export function cancelSearch(state) {
+  return { ...state, searchStartedAt: null };
+}
+
+/** GET /lol-matchmaking/v1/search. 찾는 중이 아니면 null (GET 은 404) */
+export function searchBody(state, now) {
+  if (state.searchStartedAt === null) return null;
+  return {
+    searchState: "Searching",
+    timeInQueue: Math.max(0, (now - state.searchStartedAt) / 1000),
+    estimatedQueueTime: ESTIMATED_QUEUE_SEC,
+    isCurrentlyInQueue: true,
+  };
 }
 
 export function describeReadyCheck(state) {

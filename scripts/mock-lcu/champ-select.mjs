@@ -72,6 +72,64 @@ export function startChampSelect() {
   };
 }
 
+const HEAL = 7;
+
+/** 칼바람 다른 팀원 (챔피언은 처음부터 정해져 있다) */
+const ARAM_OTHERS = [
+  {
+    cellId: 0,
+    championId: 157,
+    championPickIntent: 0,
+    assignedPosition: "",
+    spell1Id: 4,
+    spell2Id: 3,
+  },
+  {
+    cellId: 1,
+    championId: 64,
+    championPickIntent: 0,
+    assignedPosition: "",
+    spell1Id: 4,
+    spell2Id: 7,
+  },
+  {
+    cellId: 3,
+    championId: 222,
+    championPickIntent: 0,
+    assignedPosition: "",
+    spell1Id: 7,
+    spell2Id: 4,
+  },
+  {
+    cellId: 4,
+    championId: 134,
+    championPickIntent: 0,
+    assignedPosition: "",
+    spell1Id: 3,
+    spell2Id: 4,
+  },
+];
+
+/** [a] 칼바람 챔피언 선택 시작: 포지션 없음, 내 챔피언(아리)이 바로 정해짐 */
+export function startAramChampSelect() {
+  return {
+    localPlayerCellId: MY_CELL,
+    myTeam: [
+      ...ARAM_OTHERS.slice(0, 2),
+      {
+        cellId: MY_CELL,
+        championId: ARI,
+        championPickIntent: 0,
+        assignedPosition: "",
+        spell1Id: HEAL,
+        spell2Id: FLASH,
+      },
+      ...ARAM_OTHERS.slice(2),
+    ],
+    timer: { phase: "BAN_PICK" },
+  };
+}
+
 export function myChampionId(session) {
   return (
     session?.myTeam.find((member) => member.cellId === session.localPlayerCellId)?.championId ?? 0

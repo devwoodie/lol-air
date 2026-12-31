@@ -10,8 +10,8 @@ use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 use super::client::basic_auth_value;
 use super::credentials::Credentials;
 use super::events::{
-    CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, MATCH_HISTORY_URI_PREFIX, READY_CHECK_URI,
-    SUBSCRIBE_MESSAGE, parse_event_message,
+    CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, MATCH_HISTORY_URI_PREFIX, QUEUE_SEARCH_URI,
+    READY_CHECK_URI, SUBSCRIBE_MESSAGE, parse_event_message,
 };
 use crate::matches::state::{MATCHES_CHANGED_EVENT, handle_gameflow_phase as handle_matches_phase};
 use crate::matchmaking::handler::MatchmakingHandler;
@@ -40,6 +40,21 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
     sink.send(Message::text(SUBSCRIBE_MESSAGE)).await?;
 
     let mut matchmaking = MatchmakingHandler::default();
+    let result = pump(&app, &mut source, &mut matchmaking).await;
+    // 연결이 끊기면 매칭 대기 표시를 지운다
+    crate::matchmaking::search::clear_search(&app).await;
+    result
+}
+
+async fn pump<S>(
+    app: &AppHandle,
+    source: &mut S,
+    matchmaking: &mut MatchmakingHandler,
+) -> Result<(), BoxError>
+where
+    S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
+{
+    let app = app.clone();
     while let Some(message) = source.next().await {
         let Message::Text(text) = message? else {
             continue;
@@ -50,11 +65,15 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
         match event.uri.as_str() {
             // 수락 창은 매초 갱신되므로 화면에는 matchmaking://ready-check 로 바뀐 것만 보낸다
             READY_CHECK_URI => matchmaking.handle(&app, &event).await,
+            // 매초 오는 대기 시간은 matchmaking://search 로 바뀔 때만
+            QUEUE_SEARCH_URI => crate::matchmaking::search::handle_search_event(&app, &event).await,
+            uri if uri.starts_with(QUEUE_SEARCH_URI) => {}
             // 챔피언 선택은 champselect://changed 로 정리해서 보낸다
             CHAMP_SELECT_SESSION_URI => handle_session_event(&app, &event).await,
             GAMEFLOW_PHASE_URI => {
                 handle_gameflow_phase(&app, &event.data).await;
                 handle_matches_phase(&app, &event.data).await;
+                crate::lp::tracker::handle_gameflow_phase(&app, &event.data).await;
                 crate::updater::on_gameflow_phase(&app, &event.data).await;
                 app.emit(LCU_EVENT, event)?;
             }

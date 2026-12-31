@@ -9,6 +9,7 @@ use thiserror::Error;
 use tokio::sync::RwLock;
 
 use crate::error_body::{ErrorKind, serialize_as_error_body};
+use crate::game_mode::GameMap;
 use crate::lcu::client::LcuClient;
 use crate::runes::assets::{AssetInfo, parse_asset_map};
 
@@ -82,7 +83,7 @@ async fn fetch_bin(cdragon_base: &str, alias: &str) -> Option<Value> {
 #[derive(Default)]
 pub struct ChampionState {
     details: RwLock<HashMap<i64, ChampionDetails>>,
-    builds: RwLock<HashMap<(i64, String), ItemBuild>>,
+    builds: RwLock<HashMap<(i64, GameMap, String), ItemBuild>>,
     items: RwLock<Option<Arc<HashMap<i64, AssetInfo>>>>,
 }
 
@@ -118,15 +119,18 @@ impl ChampionState {
         }
     }
 
-    /// 협곡 일반 추천 아이템. 포지션별로 캐시한다.
+    /// 맵(협곡·칼바람)에 맞는 추천 아이템. 챔피언·맵·포지션별로 캐시한다.
+    /// 칼바람은 포지션을 쓰지 않는다. 그 맵 추천이 없으면 빈 묶음.
     pub async fn item_build(
         &self,
         client: &LcuClient,
         champion_id: i64,
         position: Option<&str>,
+        map: GameMap,
         cdragon_base: &str,
     ) -> Result<ItemBuild, ChampionError> {
-        let key = (champion_id, position.unwrap_or_default().to_owned());
+        let position = position.filter(|_| map.has_positions());
+        let key = (champion_id, map, position.unwrap_or_default().to_owned());
         if let Some(found) = self.builds.read().await.get(&key) {
             return Ok(found.clone());
         }
@@ -134,7 +138,7 @@ impl ChampionState {
         let bin = fetch_bin(cdragon_base, &details.alias)
             .await
             .ok_or(ChampionError::ItemsUnavailable)?;
-        let raw = parse_item_build(&bin, position).ok_or(ChampionError::ItemsUnavailable)?;
+        let raw = parse_item_build(&bin, position, map).ok_or(ChampionError::ItemsUnavailable)?;
         let build = build_item_view(&raw, &*self.item_names(client).await);
         self.builds.write().await.insert(key, build.clone());
         Ok(build)
@@ -216,7 +220,13 @@ mod tests {
             cdragon(ResponseTemplate::new(200).set_body_raw(AHRI_ITEMS, "application/json")).await;
         let state = ChampionState::default();
         let build = state
-            .item_build(&client, 103, Some("middle"), &dragon.uri())
+            .item_build(
+                &client,
+                103,
+                Some("middle"),
+                GameMap::SummonersRift,
+                &dragon.uri(),
+            )
             .await
             .unwrap();
         assert_eq!(build.stages[0][0].name, "루덴의 메아리");
@@ -232,10 +242,43 @@ mod tests {
         // 두 번째는 캐시 (CommunityDragon·items.json 을 다시 부르지 않는다: expect(1))
         assert_eq!(
             state
-                .item_build(&client, 103, Some("middle"), &dragon.uri())
+                .item_build(
+                    &client,
+                    103,
+                    Some("middle"),
+                    GameMap::SummonersRift,
+                    &dragon.uri()
+                )
                 .await
                 .unwrap(),
             build
+        );
+    }
+
+    #[tokio::test]
+    async fn 칼바람이면_칼바람_추천_포지션은_쓰지_않는다() {
+        let (_lcu, client) = lcu(ahri_ok()).await;
+        let dragon =
+            cdragon(ResponseTemplate::new(200).set_body_raw(AHRI_ITEMS, "application/json")).await;
+        let state = ChampionState::default();
+        let aram = state
+            .item_build(
+                &client,
+                103,
+                Some("middle"),
+                GameMap::HowlingAbyss,
+                &dragon.uri(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(aram.starting[0][0].item.id, 3112);
+        // 포지션이 달라도 같은 칼바람 캐시 (CommunityDragon 은 한 번: expect(1))
+        assert_eq!(
+            state
+                .item_build(&client, 103, None, GameMap::HowlingAbyss, &dragon.uri())
+                .await
+                .unwrap(),
+            aram
         );
     }
 
@@ -245,7 +288,7 @@ mod tests {
         let failing = cdragon(ResponseTemplate::new(500)).await;
         assert_eq!(
             ChampionState::default()
-                .item_build(&client, 103, None, &failing.uri())
+                .item_build(&client, 103, None, GameMap::SummonersRift, &failing.uri())
                 .await,
             Err(ChampionError::ItemsUnavailable)
         );
@@ -253,7 +296,7 @@ mod tests {
             cdragon(ResponseTemplate::new(200).set_body_json(json!({ "new": "shape" }))).await;
         assert_eq!(
             ChampionState::default()
-                .item_build(&client, 103, None, &changed.uri())
+                .item_build(&client, 103, None, GameMap::SummonersRift, &changed.uri())
                 .await,
             Err(ChampionError::ItemsUnavailable)
         );
@@ -277,7 +320,13 @@ mod tests {
         let client = LcuClient::connect(&credentials).unwrap();
         let state = ChampionState::default();
         let build = state
-            .item_build(&client, 103, Some("middle"), CDRAGON_CHARACTERS)
+            .item_build(
+                &client,
+                103,
+                Some("middle"),
+                GameMap::SummonersRift,
+                CDRAGON_CHARACTERS,
+            )
             .await
             .unwrap();
         assert!(!build.starting.is_empty());

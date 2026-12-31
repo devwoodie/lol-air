@@ -6,6 +6,7 @@ use crate::autostart::{self, AutostartError, AutostartState};
 use crate::champion::details::ChampionDetails;
 use crate::champion::items::ItemBuild;
 use crate::champion::state::{CDRAGON_CHARACTERS, ChampionError, ChampionState};
+use crate::game_mode::GameMap;
 use crate::lcu::api;
 use crate::lcu::client::LcuClient;
 use crate::lcu::error::LcuError;
@@ -13,6 +14,7 @@ use crate::lcu::models::{RankedStats, Summoner};
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
 use crate::links::LegalPage;
+use crate::matches::champion_record::ChampionRecord;
 use crate::matches::state::{MatchError, MatchesState};
 use crate::matches::view::{Lookups, MatchDetail, MatchSummary};
 use crate::patch::{self, GameVersion};
@@ -115,13 +117,14 @@ pub async fn get_champion_details(
     champions.details(&client, champion_id).await
 }
 
-/// Riot 게임 속 추천 아이템(협곡 일반, 포지션이 있으면 그 포지션용)
+/// Riot 게임 속 추천 아이템(맵에 맞게: 협곡 일반은 포지션이 있으면 그 포지션용, 칼바람은 칼바람용)
 #[tauri::command]
 pub async fn get_item_build(
     lcu: State<'_, LcuState>,
     champions: State<'_, ChampionState>,
     champion_id: i64,
     position: Option<String>,
+    map: Option<GameMap>,
 ) -> Result<ItemBuild, ChampionError> {
     let client = lcu.client().await.ok_or(ChampionError::NotConnected)?;
     champions
@@ -129,6 +132,7 @@ pub async fn get_item_build(
             &client,
             champion_id,
             position.as_deref(),
+            map.unwrap_or_default(),
             CDRAGON_CHARACTERS,
         )
         .await
@@ -170,6 +174,37 @@ pub async fn get_recent_matches(
         matches.recent(client, puuid, lookups).await
     })
     .await
+}
+
+/// 지금 매칭 찾는 중이면 시작 시각·예상 시간 (창을 매칭 중에 열 때)
+#[tauri::command]
+pub async fn get_queue_search(
+    search: State<'_, crate::matchmaking::search::QueueSearchState>,
+) -> Result<Option<crate::matchmaking::search::SearchSnapshot>, ()> {
+    Ok(search.current().await)
+}
+
+/// 선택 챔피언 머리글의 내 챔피언 기록 (그 맵 경기만, 다시하기 제외)
+#[tauri::command]
+pub async fn get_champion_record(
+    lcu: State<'_, LcuState>,
+    matches: State<'_, MatchesState>,
+    champion_id: i64,
+    map: Option<GameMap>,
+) -> Result<ChampionRecord, MatchError> {
+    let client = lcu.client().await.ok_or(MatchError::NotConnected)?;
+    let puuid = api::fetch_current_summoner(&client)
+        .await
+        .ok()
+        .map(|summoner| summoner.puuid);
+    matches
+        .champion_record(
+            &client,
+            puuid.as_deref(),
+            champion_id,
+            map.unwrap_or_default(),
+        )
+        .await
 }
 
 /// 경기 상세(10명, 우리 팀 먼저). 경기별로 캐시

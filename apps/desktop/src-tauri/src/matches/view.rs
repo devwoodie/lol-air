@@ -77,7 +77,7 @@ impl Lookups<'_> {
     }
 }
 
-fn result_of(game: &RawGame, participant: &RawParticipant) -> MatchResult {
+pub(crate) fn result_of(game: &RawGame, participant: &RawParticipant) -> MatchResult {
     if participant.stats.game_ended_in_early_surrender
         || (game.game_duration > 0 && game.game_duration < REMAKE_MAX_SECONDS)
     {

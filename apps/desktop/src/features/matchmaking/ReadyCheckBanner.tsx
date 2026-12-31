@@ -1,5 +1,6 @@
 import { BellRing, CircleCheck, CircleX } from "lucide-react";
 import { useEffect, useState } from "react";
+import { StatusBar, useExitTransition } from "../../components/StatusBar";
 import { useReadyCheckStore } from "./store";
 
 const TICK_MS = 250;
@@ -16,36 +17,36 @@ function useSecondsUntil(target: number | undefined): number | null {
   return target === undefined ? null : Math.max(0, Math.ceil((target - now) / 1000));
 }
 
-/** 홈 상단 한 줄: 게임을 찾았어요 · N초 뒤 자동 수락 → 수락했어요 */
+/** 홈 상단 한 줄: 게임을 찾았어요 · N초 뒤 자동 수락 → 수락했어요 (매칭 중 줄과 같은 바, 잡힘은 진하게 한 번 빛남) */
 export function ReadyCheckBanner() {
   const banner = useReadyCheckStore((state) => state.banner);
-  const seconds = useSecondsUntil(banner?.kind === "found" ? banner.autoAcceptAt : undefined);
-  if (!banner) return null;
+  const { shown, leaving } = useExitTransition(banner);
+  const seconds = useSecondsUntil(shown?.kind === "found" ? shown.autoAcceptAt : undefined);
+  if (!shown) return null;
 
-  const {
-    icon: Icon,
-    tone,
-    text,
-  } = banner.kind === "found"
-    ? {
-        icon: BellRing,
-        tone: "text-air-accent",
-        text:
-          seconds === null
-            ? "게임을 찾았어요"
-            : `게임을 찾았어요 · ${seconds > 0 ? `${seconds}초 뒤 자동 수락` : "자동 수락하는 중"}`,
-      }
-    : banner.kind === "accepted"
-      ? { icon: CircleCheck, tone: "text-air-win", text: "수락했어요" }
-      : { icon: CircleX, tone: "text-air-loss", text: "거절했어요" };
-
+  if (shown.kind === "found") {
+    return (
+      <StatusBar tone="found" leaving={leaving}>
+        <BellRing className="size-3.5 shrink-0 text-air-accent" aria-hidden />
+        <span className="font-medium text-air-text">게임을 찾았어요</span>
+        {seconds !== null && (
+          <span className="text-air-muted">
+            {" · "}
+            {seconds > 0 ? `${seconds}초 뒤 자동 수락` : "자동 수락하는 중"}
+          </span>
+        )}
+      </StatusBar>
+    );
+  }
+  const accepted = shown.kind === "accepted";
+  const Icon = accepted ? CircleCheck : CircleX;
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2 rounded-lg bg-air-surface px-3 py-2 text-xs text-air-text"
-    >
-      <Icon className={`size-3.5 shrink-0 ${tone}`} aria-hidden />
-      {text}
-    </div>
+    <StatusBar tone="result" leaving={leaving}>
+      <Icon
+        className={`size-3.5 shrink-0 ${accepted ? "text-air-win" : "text-air-loss"}`}
+        aria-hidden
+      />
+      <span className="font-medium text-air-text">{accepted ? "수락했어요" : "거절했어요"}</span>
+    </StatusBar>
   );
 }

@@ -7,10 +7,11 @@ use serde_json::Value;
 pub const SUBSCRIBE_MESSAGE: &str = r#"[5, "OnJsonApiEvent"]"#;
 
 /// 처리하는 URI. 필요한 기능이 생기면 늘린다.
-const FORWARDED_URI_PREFIXES: [&str; 6] = [
+const FORWARDED_URI_PREFIXES: [&str; 7] = [
     "/lol-summoner/v1/current-summoner",
     "/lol-ranked/v1/current-ranked-stats",
     READY_CHECK_URI,
+    QUEUE_SEARCH_URI,
     GAMEFLOW_PHASE_URI,
     CHAMP_SELECT_SESSION_URI,
     MATCH_HISTORY_URI_PREFIX,
@@ -23,6 +24,9 @@ pub const MATCH_HISTORY_URI_PREFIX: &str = "/lol-match-history/";
 pub const GAMEFLOW_PHASE_URI: &str = "/lol-gameflow/v1/gameflow-phase";
 /// 챔피언 선택 세션. 백엔드(추천 룬·자동 적용)가 처리한다.
 pub const CHAMP_SELECT_SESSION_URI: &str = "/lol-champ-select/v1/session";
+
+/// 매칭 찾는 중(대기 시간). 백엔드가 정리해 matchmaking://search 로 보낸다. 확인 필요
+pub const QUEUE_SEARCH_URI: &str = "/lol-matchmaking/v1/search";
 
 /// 매칭 수락 창. 백엔드(자동 수락·알림)가 처리한다.
 pub const READY_CHECK_URI: &str = "/lol-matchmaking/v1/ready-check";

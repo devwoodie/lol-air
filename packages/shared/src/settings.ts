@@ -26,6 +26,12 @@ export const SettingsSchema = z.object({
   }),
   /** 점멸 위치: 그대로(끔) / D(spell1) / F(spell2). 챔피언 확정 때 점멸이 반대 칸이면 바꾼다 */
   flashKey: FlashKeySchema,
+  /** 솔로·자유 랭크 게임이 끝나면 LP 변화를 데스크톱 알림으로 (기본 켜짐) */
+  lpChangeNotify: z
+    .object({
+      enabled: z.boolean(),
+    })
+    .default({ enabled: true }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -35,6 +41,7 @@ export interface SettingsPatch {
   matchFoundNotify?: Partial<Settings["matchFoundNotify"]>;
   runeAutoApply?: Partial<Settings["runeAutoApply"]>;
   flashKey?: FlashKey;
+  lpChangeNotify?: Partial<Settings["lpChangeNotify"]>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -42,7 +49,20 @@ export const DEFAULT_SETTINGS: Settings = {
   matchFoundNotify: { enabled: true },
   runeAutoApply: { enabled: true },
   flashKey: "keep",
+  lpChangeNotify: { enabled: true },
 };
+
+/**
+ * matchmaking://search, get_queue_search. 찾는 중이면 시작 시각(유닉스 ms)과 예상 시간(초), 아니면 null.
+ * LCU `/lol-matchmaking/v1/search` 필드는 확인 필요.
+ */
+export const QueueSearchSchema = z
+  .object({
+    startedAt: z.number(),
+    estimatedSec: z.number().nullable(),
+  })
+  .nullable();
+export type QueueSearch = z.infer<typeof QueueSearchSchema>;
 
 /**
  * matchmaking://ready-check. state·playerResponse 는 LCU 값 그대로

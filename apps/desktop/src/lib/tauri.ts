@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { SettingsPatch } from "@lol-air/shared";
+import type { GameMap, SettingsPatch } from "@lol-air/shared";
 
 /**
  * Tauri 명령·이벤트 얇은 래퍼. 테스트에서는 이 모듈을 모킹한다.
@@ -34,9 +34,23 @@ export const championApi = {
   /** 이름·칭호·얼굴·스킬 */
   details: (championId: number) => invoke<unknown>("get_champion_details", { championId }),
   /** Riot 게임 속 추천 아이템 (협곡 일반, 포지션이 있으면 그 포지션용) */
-  itemBuild: (championId: number, position: string | null) =>
-    invoke<unknown>("get_item_build", { championId, position }),
+  itemBuild: (championId: number, position: string | null, map: GameMap) =>
+    invoke<unknown>("get_item_build", { championId, position, map }),
+  /** 내 최근 전적에서 그 챔피언·그 맵 기록 */
+  record: (championId: number, map: GameMap) =>
+    invoke<unknown>("get_champion_record", { championId, map }),
 };
+
+export const QUEUE_SEARCH_EVENT = "matchmaking://search";
+
+/** 매칭 대기 시간: 지금 찾는 중이면 시작 시각·예상 시간 */
+export const queueSearchApi = {
+  current: () => invoke<unknown>("get_queue_search"),
+};
+
+export function onQueueSearch(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(QUEUE_SEARCH_EVENT, handler);
+}
 
 export const MATCHES_CHANGED_EVENT = "matches://changed";
 

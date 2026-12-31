@@ -8,10 +8,17 @@ const LCU_KEY = ["lcu"] as const;
 const SUMMONER_KEY = [...LCU_KEY, "summoner"] as const;
 const RANKED_KEY = [...LCU_KEY, "ranked"] as const;
 
-/** lcu://event 의 uri 앞부분 → 다시 불러올 쿼리 */
+/** 최근 전적·내 챔피언 기록 (matches/queries, champion/queries 와 같은 앞부분) */
+const MATCHES_KEY = [...LCU_KEY, "matches"] as const;
+
+/**
+ * lcu://event 의 uri 앞부분 → 다시 불러올 쿼리.
+ * 랭크가 바뀌면(게임이 끝나고 LP 반영) 전적도 다시 받는다: 방금 끝난 경기가 게임 끝 단계보다 늦게 목록에 오를 수 있어서.
+ */
 const INVALIDATE_BY_URI = [
   { prefix: "/lol-summoner/v1/current-summoner", queryKey: SUMMONER_KEY },
   { prefix: "/lol-ranked/v1/current-ranked-stats", queryKey: RANKED_KEY },
+  { prefix: "/lol-ranked/v1/current-ranked-stats", queryKey: MATCHES_KEY },
 ] as const;
 
 function useIsConnected() {

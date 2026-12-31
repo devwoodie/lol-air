@@ -36,6 +36,19 @@ impl Default for RuneAutoApply {
     }
 }
 
+/// 랭크 게임이 끝나면 LP 변화 알림. 기본 켜짐
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LpChangeNotify {
+    pub enabled: bool,
+}
+
+impl Default for LpChangeNotify {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -47,6 +60,9 @@ pub struct Settings {
     /// 점멸 위치. 그대로(keep)면 끈 것과 같다. 예전 파일에 없으면 그대로(keep)
     #[serde(default)]
     pub flash_key: FlashKey,
+    /// 예전 파일에 없으면 기본값(켜짐)
+    #[serde(default)]
+    pub lp_change_notify: LpChangeNotify,
 }
 
 impl Default for Settings {
@@ -57,6 +73,7 @@ impl Default for Settings {
             match_found_notify: MatchFoundNotify { enabled: true },
             rune_auto_apply: RuneAutoApply::default(),
             flash_key: FlashKey::Keep,
+            lp_change_notify: LpChangeNotify::default(),
         }
     }
 }
@@ -79,6 +96,12 @@ pub struct RuneAutoApplyPatch {
     pub enabled: Option<bool>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LpChangeNotifyPatch {
+    pub enabled: Option<bool>,
+}
+
 /// 화면에서 보내는 부분 갱신. 빠진 값은 그대로 둔다.
 /// 화면이 보내는 값이라 모르는 필드(예전 `delaySec` 포함)는 거부해서 잘못된 호출을 바로 드러낸다.
 #[derive(Debug, Default, Deserialize)]
@@ -88,6 +111,7 @@ pub struct SettingsPatch {
     pub match_found_notify: Option<MatchFoundNotifyPatch>,
     pub rune_auto_apply: Option<RuneAutoApplyPatch>,
     pub flash_key: Option<FlashKey>,
+    pub lp_change_notify: Option<LpChangeNotifyPatch>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -127,6 +151,12 @@ pub fn apply_patch(current: Settings, patch: SettingsPatch) -> Settings {
                 .unwrap_or(current.rune_auto_apply.enabled),
         },
         flash_key: patch.flash_key.unwrap_or(current.flash_key),
+        lp_change_notify: LpChangeNotify {
+            enabled: patch
+                .lp_change_notify
+                .and_then(|change| change.enabled)
+                .unwrap_or(current.lp_change_notify.enabled),
+        },
     }
 }
 
@@ -225,9 +255,26 @@ mod tests {
                 "autoAccept": { "enabled": false },
                 "matchFoundNotify": { "enabled": true },
                 "runeAutoApply": { "enabled": true },
-                "flashKey": "keep"
+                "flashKey": "keep",
+                "lpChangeNotify": { "enabled": true }
             })
         );
+    }
+
+    #[test]
+    fn lp_변화_알림은_기본_켜짐_예전_파일에도_켜짐_끌_수_있다() {
+        assert!(Settings::default().lp_change_notify.enabled);
+        let old = from_stored(Some(json!({
+            "autoAccept": { "enabled": true },
+            "matchFoundNotify": { "enabled": true }
+        })));
+        assert!(old.lp_change_notify.enabled);
+        let off = apply_patch(
+            old,
+            patch(json!({ "lpChangeNotify": { "enabled": false } })),
+        );
+        assert!(!off.lp_change_notify.enabled);
+        assert!(off.auto_accept.enabled);
     }
 
     #[test]

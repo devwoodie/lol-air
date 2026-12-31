@@ -8,7 +8,8 @@ import { Tabs } from "../../components/Tabs";
 import { championIconUrl } from "../../lib/cdragon";
 import { positionLabel } from "../runes/position";
 import { ItemsTab } from "./ItemsTab";
-import { useChampionDetails } from "./queries";
+import { championRecordLabel } from "./championRecord";
+import { useChampionDetails, useChampionRecord } from "./queries";
 import { RunesTab } from "./RunesTab";
 import { SkillsTab } from "./SkillsTab";
 import { useSelectedChampionStore } from "./store";
@@ -41,8 +42,10 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
   // 기본은 룬·아이템(게임이 시작돼도 같은 탭). 기억하지 않는다
   const [tab, setTab] = useState<ChampionTab>("build");
   const { data: details } = useChampionDetails(championId);
+  const { data: record } = useChampionRecord(championId, view.map);
   const name = view.championName ?? details?.name ?? "";
-  const position = positionLabel(view.position);
+  // 칼바람은 포지션이 없어서 그 자리에 맵 이름
+  const badge = view.map === "howlingAbyss" ? "칼바람 나락" : positionLabel(view.position);
   const status = statusLabel(ended, phase);
 
   return (
@@ -56,9 +59,17 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
         <div className="flex min-w-0 items-baseline gap-2">
           <h1 className="text-[15px] font-semibold text-air-text">{name}</h1>
           {details?.title && <p className="truncate text-xs text-air-muted">{details.title}</p>}
-          {position && (
+          {badge && (
             <span className="self-center rounded-full bg-air-accent/15 px-1.5 py-[3px] text-[10px] leading-none font-medium text-air-accent">
-              {position}
+              {badge}
+            </span>
+          )}
+          {record && (
+            <span
+              data-testid="champion-record"
+              className="self-center truncate text-[11px] text-air-faint tabular-nums"
+            >
+              {championRecordLabel(record)}
             </span>
           )}
         </div>
@@ -72,7 +83,7 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
               <RunesTab view={view} ended={ended} />
             </section>
             <section aria-label="아이템" className="min-h-0 min-w-0 overflow-y-auto pr-1">
-              <ItemsTab championId={championId} position={view.position} />
+              <ItemsTab championId={championId} position={view.position} map={view.map} />
             </section>
           </div>
         )}
