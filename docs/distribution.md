@@ -20,6 +20,8 @@ Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 �
 4. Actions 가 태그 `vX.Y.Z` 와 **드래프트** 릴리스(본문 = CHANGELOG)를 만들고, 이어서 `release.yml` 이 Mac·Windows 설치 파일과 `latest.json`(notes = 이번 버전 CHANGELOG)을 그 릴리스에 올린다.
 5. Releases 에서 드래프트의 설치 파일을 확인하고 **공개(Publish)** → 사용자 앱이 업데이트를 받는다.
 
+릴리스 제목은 **LOL.AIR X.Y.Z**(v 없음, 태그는 `vX.Y.Z`). release-please 경로는 `release-please.yml` 이 릴리스를 만든 뒤 제목을 바꾸고, 수동 경로는 `release.yml` 의 `releaseName` 이 정한다.
+
 `/releases/latest/download/latest.json` 은 공개된(드래프트·프리릴리스가 아닌) 최신 릴리스에서만 받아진다. **드래프트를 공개해야 자동 업데이트가 퍼진다.**
 
 설정 파일

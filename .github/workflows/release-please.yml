@@ -42,6 +42,17 @@ jobs:
           fi
           echo "id=${id}" >> "$GITHUB_OUTPUT"
 
+      # 릴리스 제목은 "LOL.AIR X.Y.Z" (태그는 vX.Y.Z 그대로). 드래프트도 확실히 찾게 위에서 찾은 id 로 바꾼다
+      - name: 릴리스 제목 "LOL.AIR X.Y.Z"
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.release-id.outputs.id }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+            -f name="LOL.AIR ${VERSION}" --jq .name
+
   build:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}

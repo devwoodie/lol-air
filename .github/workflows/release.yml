@@ -96,7 +96,9 @@ jobs:
           tagName: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v__VERSION__' }}
           # 있으면 새로 만들지 않고 이 릴리스에 올린다 (비어 있으면 tauri-action 이 드래프트를 새로 만든다)
           releaseId: ${{ inputs.release-id }}
-          releaseName: LOL.AIR v__VERSION__
+          # 손으로 만드는 릴리스 제목 "LOL.AIR X.Y.Z". releaseId 로 올릴 때(release-please)는 릴리스를 새로 만들지 않아
+          # tauri-action 이 이름을 바꾸지 않는다(제목은 release-please 워크플로가 정함)
+          releaseName: LOL.AIR __VERSION__
           # latest.json 의 notes 로도 쓰인다: release-please 면 이번 버전 CHANGELOG
           releaseBody: ${{ inputs.notes || env.MANUAL_RELEASE_BODY }}
           releaseDraft: true
