@@ -4,6 +4,7 @@ mod clock;
 mod commands;
 mod error_body;
 mod lcu;
+mod links;
 mod live;
 mod matches;
 mod matchmaking;
@@ -112,6 +113,7 @@ pub fn run() {
             commands::install_update,
             commands::get_release_notes,
             commands::open_releases_page,
+            commands::open_legal_page,
         ])
         .build(context)
         .expect("error while building tauri application")

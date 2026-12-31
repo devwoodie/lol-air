@@ -83,6 +83,11 @@ export const releaseNotesApi = {
   openReleasesPage: () => invoke<unknown>("open_releases_page"),
 };
 
+/** 이용약관·개인정보처리방침을 기본 브라우저로 (주소는 Rust 에 고정, 화면은 종류만 고름) */
+export const legalApi = {
+  open: (page: "terms" | "privacy") => invoke<unknown>("open_legal_page", { page }),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),

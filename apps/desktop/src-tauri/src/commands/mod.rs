@@ -12,6 +12,7 @@ use crate::lcu::error::LcuError;
 use crate::lcu::models::{RankedStats, Summoner};
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
+use crate::links::LegalPage;
 use crate::matches::state::{MatchError, MatchesState};
 use crate::matches::view::{Lookups, MatchDetail, MatchSummary};
 use crate::patch::{self, GameVersion};
@@ -286,5 +287,13 @@ pub async fn get_release_notes(
 pub fn open_releases_page(app: AppHandle) -> Result<(), ReleaseNotesError> {
     app.opener()
         .open_url(RELEASES_PAGE, None::<&str>)
+        .map_err(|_| ReleaseNotesError::Unavailable)
+}
+
+/// 이용약관·개인정보처리방침을 기본 브라우저로 (주소는 links.rs 에 고정)
+#[tauri::command]
+pub fn open_legal_page(app: AppHandle, page: LegalPage) -> Result<(), ReleaseNotesError> {
+    app.opener()
+        .open_url(page.url(), None::<&str>)
         .map_err(|_| ReleaseNotesError::Unavailable)
 }

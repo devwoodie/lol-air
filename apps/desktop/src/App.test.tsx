@@ -10,6 +10,7 @@ import {
   championApi,
   gameVersion,
   lcu,
+  legalApi,
   matchesApi,
   onChampSelectChanged,
   onLcuEvent,
@@ -55,6 +56,7 @@ vi.mock("./lib/tauri", () => ({
   matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
   searchApi: { summoner: vi.fn(), matches: vi.fn(), detail: vi.fn() },
   releaseNotesApi: { list: vi.fn(), openReleasesPage: vi.fn() },
+  legalApi: { open: vi.fn() },
   autostartApi: {
     get: vi.fn(async () => ({ enabled: false, available: false })),
     set: vi.fn(),
@@ -685,6 +687,11 @@ describe("설정", () => {
     expect(panel).toBeVisible();
     expect(within(about).getByText(KO_TEXT)).toBeVisible();
     expect(within(about).getByText(EN_TEXT)).toBeVisible();
+    // 이용약관·개인정보처리방침은 기본 브라우저로 (종류만 넘김, 주소는 Rust 에 고정)
+    fireEvent.click(within(about).getByRole("button", { name: "이용약관" }));
+    fireEvent.click(within(about).getByRole("button", { name: "개인정보처리방침" }));
+    expect(legalApi.open).toHaveBeenNthCalledWith(1, "terms");
+    expect(legalApi.open).toHaveBeenNthCalledWith(2, "privacy");
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
