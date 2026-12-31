@@ -77,6 +77,8 @@ impl LcuState {
 
         if next != current {
             let _ = app.emit(STATUS_EVENT, next);
+            // 트레이 메뉴 첫 줄·툴팁
+            tauri::async_runtime::spawn(crate::tray::refresh(app.clone()));
         }
     }
 }

@@ -10,6 +10,8 @@ use super::model::{Settings, SettingsError, SettingsPatch, apply_patch, from_sto
 
 pub const SETTINGS_FILE: &str = "settings.json";
 const SETTINGS_KEY: &str = "settings";
+/// 창을 닫았을 때 "계속 실행 중" 안내를 본 적 있는지 (설정 화면에는 없는 내부 값)
+const TRAY_HINT_KEY: &str = "trayHintShown";
 pub const SETTINGS_CHANGED_EVENT: &str = "settings://changed";
 
 pub struct SettingsState {
@@ -43,5 +45,19 @@ impl SettingsState {
             .map_err(|e| SettingsError::Save(e.to_string()))?;
         *current = next;
         Ok(next)
+    }
+
+    /// 안내를 본 적 있는지 돌려주고, 없었으면 이제 봤다고 저장한다
+    pub fn take_tray_hint_shown(&self) -> bool {
+        let shown = self
+            .store
+            .get(TRAY_HINT_KEY)
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false);
+        if !shown {
+            self.store.set(TRAY_HINT_KEY, true);
+            let _ = self.store.save();
+        }
+        shown
     }
 }

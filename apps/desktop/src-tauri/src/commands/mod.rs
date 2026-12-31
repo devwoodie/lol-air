@@ -55,6 +55,8 @@ pub async fn update_settings(
 ) -> Result<Settings, SettingsError> {
     let settings = state.update(patch).await?;
     let _ = app.emit(SETTINGS_CHANGED_EVENT, settings);
+    // 트레이 체크 메뉴도 같이
+    tauri::async_runtime::spawn(crate::tray::refresh(app.clone()));
     Ok(settings)
 }
 

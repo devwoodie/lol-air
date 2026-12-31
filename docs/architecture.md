@@ -185,6 +185,15 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 - **호출 제한의 한계**: Vercel 무료 플랜에서 IP 제한 기능이 되는지는 **확인 필요**. 지금은 인스턴스 메모리 토큰 버킷(IP 별 분당 약 30회, 최선 노력)과 Riot 429 존중뿐이다. 서버리스 인스턴스마다 따로 세고 다시 뜨면 비워지므로 정확한 제한이 아니다. 한 사람 검색은 우리 서버 요청 12회(소환사 1 + 목록 1 + 경기 10, 앱에 저장된 경기는 빠짐)라 한 IP 가 1분에 2~3명 정도 검색할 수 있다.
 - 개발·확인용 가짜 Riot 서버: `scripts/mock-riot`(`pnpm mock:riot`). 검색 서버를 `RIOT_API_BASE_OVERRIDE=http://127.0.0.1:3901` 로 띄우면 모든 Riot 요청이 여기로 간다. 배포에서는 비워 둔다.
 
+### 3. 트레이·창 숨김·단일 실행 (`src-tauri/src/tray`)
+
+- 창 닫기(Mac 빨간 버튼·Windows 우리 닫기 버튼·Cmd+W·Alt+F4)는 `CloseRequested` 에서 `prevent_close` 후 창만 숨긴다. 자동 수락·룬 자동 적용·게임 잡힘 알림은 Rust 백엔드라 창이 숨겨져도 그대로 동작한다. 처음 한 번만 "LOL.AIR는 메뉴 막대(Windows: 작업 표시줄 알림 영역)에서 계속 실행 중이에요" 알림을 보낸다(본 적 있음은 settings.json 의 `trayHintShown`).
+- 진짜 종료: 트레이 메뉴 "종료", Mac Cmd+Q. Dock 아이콘은 그대로 두고, 숨긴 채 Dock 아이콘을 누르면(Reopen) 창을 다시 보인다.
+- 트레이 아이콘: Mac 은 한 줄 바람 단색 템플릿 이미지(`icons/tray/`, `pnpm logo` 가 만든다 — 알파만 써서 밝은·어두운 메뉴 막대에 맞춰 색이 바뀜), Windows 는 앱 아이콘. Mac 은 클릭하면 메뉴, Windows 는 왼쪽 클릭 = 창 열기, 오른쪽 클릭 = 메뉴.
+- 메뉴: 상태 줄("롤 클라이언트 연결됨 · 닉네임" / "롤을 기다리는 중", 누를 수 없음) · LOL.AIR 열기 · 자동 수락 (3초 뒤) · 룬 자동 적용 · 종료. 체크 메뉴는 저장된 설정을 뒤집고 `settings://changed` 를 보내 화면과 맞춘다. 화면에서 설정을 바꾸거나(`update_settings`) 연결 상태가 바뀌면(감시 작업) 메뉴 첫 줄·체크·툴팁("LOL.AIR · 롤 연결됨" / "LOL.AIR · 롤을 기다리는 중")을 다시 맞춘다. 상태는 기존 LcuState·SettingsState 만 읽는다.
+- 두 번 실행 방지: `tauri-plugin-single-instance`. 이미 켜져 있으면 기존 창을 보여 주고 새 실행은 끝난다.
+- 숨긴 창의 효과음(Web Audio)은 **확인 필요**. 게임 잡힘은 Rust 가 시스템 소리가 있는 데스크톱 알림을 보내므로 숨김 상태에서도 소리는 난다.
+
 ## 캐시 전략
 
 | 데이터         | 서버(CDN)                | 앱(SQLite)                 |

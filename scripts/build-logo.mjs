@@ -9,6 +9,7 @@
 //   packages/shared/src/brand.generated.ts   위 path 데이터 (앱 Logo 컴포넌트가 사용)
 //   apps/web/lib/og-image.generated.ts       OG 이미지 SVG (data URI)
 //   docs/brand/og-preview.png                OG 이미지 미리보기 PNG
+//   apps/desktop/src-tauri/icons/tray/       Mac 메뉴 막대 템플릿 아이콘(검정 + 투명, 16px·32px)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -193,6 +194,30 @@ export const LOCKUP = {
 `;
 }
 
+/**
+ * Mac 메뉴 막대 템플릿 이미지: 한 줄 바람만, 검정 선 + 투명 바탕.
+ * macOS 가 밝은·어두운 메뉴 막대에 맞춰 색을 바꾼다(iconAsTemplate). 글리프를 정사각형 가운데에.
+ */
+function traySvg() {
+  const { x, y, width, height } = WIND.box;
+  const side = Math.max(width, height);
+  const left = x - (side - width) / 2;
+  const top = y - (side - height) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${side} ${side}">
+  ${windPathElement("#000000")}
+</svg>
+`;
+}
+
+function trayPng(size) {
+  return new Resvg(traySvg(), {
+    fitTo: { mode: "width", value: size },
+    background: "rgba(0,0,0,0)",
+  })
+    .render()
+    .asPng();
+}
+
 function ogTs(svg) {
   const uri = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
   return `// 이 파일은 scripts/build-logo.mjs 가 만든다. 직접 고치지 말고 \`pnpm logo\` 를 다시 실행한다.
@@ -237,6 +262,8 @@ async function main() {
     write("packages/shared/src/brand.generated.ts", generatedTs(wordmark, lockup)),
     write("apps/web/lib/og-image.generated.ts", ogTs(og)),
     write("docs/brand/og-preview.png", ogPng),
+    write("apps/desktop/src-tauri/icons/tray/tray-template.png", trayPng(16)),
+    write("apps/desktop/src-tauri/icons/tray/tray-template@2x.png", trayPng(32)),
   ]);
   process.stdout.write(`${written.join("\n")}\n`);
 }
