@@ -54,6 +54,7 @@ vi.mock("./lib/tauri", () => ({
   championApi: { details: vi.fn(), itemBuild: vi.fn() },
   matchesApi: { recent: vi.fn(async () => []), detail: vi.fn() },
   searchApi: { summoner: vi.fn(), matches: vi.fn(), detail: vi.fn() },
+  releaseNotesApi: { list: vi.fn(), openReleasesPage: vi.fn() },
   autostartApi: {
     get: vi.fn(async () => ({ enabled: false, available: false })),
     set: vi.fn(),
@@ -664,7 +665,7 @@ describe("설정", () => {
   it("정보에 버전 줄이 보인다", async () => {
     openSettings();
     const about = screen.getByRole("region", { name: "정보" });
-    expect(within(about).getByText("버전")).toBeVisible();
+    expect(within(about).getByText("앱 버전")).toBeVisible();
     expect(await within(about).findByText("0.1.0")).toBeVisible();
   });
 
@@ -1141,13 +1142,21 @@ describe("롤 패치 버전", () => {
     return screen.getByRole("region", { name: "정보" });
   }
 
-  it("버전 줄 아래 롤 패치 줄 (클라이언트 버전)", async () => {
+  it("앱 버전 줄 아래 롤 패치 버전 줄 (클라이언트 버전), 그 아래 업데이트 내역", async () => {
     const about = aboutRegion();
     expect(await within(about).findByText("16.24")).toBeInTheDocument();
     const rows = within(about)
-      .getAllByText(/^(버전|롤 패치)$/)
+      .getAllByText(/^(앱 버전|롤 패치 버전|업데이트 내역|법적 고지)$/)
       .map((el) => el.textContent);
-    expect(rows).toEqual(["버전", "롤 패치"]);
+    expect(rows).toEqual(["앱 버전", "롤 패치 버전", "업데이트 내역", "법적 고지"]);
+    // 두 버전 줄 모두 숫자가 오른쪽 끝(마지막 요소), 앞에 부가 정보
+    for (const end of within(about).getAllByTestId("version-line-end")) {
+      expect(end.lastElementChild).toHaveAttribute("data-testid", "version-value");
+    }
+    const values = within(about)
+      .getAllByTestId("version-value")
+      .map((el) => el.textContent);
+    expect(values).toEqual(["0.1.0", "16.24"]);
     expect(within(about).queryByText("최신")).not.toBeInTheDocument();
   });
 
@@ -1156,13 +1165,20 @@ describe("롤 패치 버전", () => {
     const about = aboutRegion();
     expect(await within(about).findByText("16.25")).toBeInTheDocument();
     expect(within(about).getByText("최신")).toBeInTheDocument();
+    // "최신" 이 숫자 앞
+    const patchEnd = within(about).getAllByTestId("version-line-end")[1] as HTMLElement;
+    expect(Array.from(patchEnd.children).map((el) => el.textContent)).toEqual(["최신", "16.25"]);
   });
 
   it("둘 다 안 되면 -", async () => {
     vi.mocked(gameVersion).mockResolvedValue(null);
     const about = aboutRegion();
-    const row = within(about).getByText("롤 패치").parentElement as HTMLElement;
+    const row = within(about).getByText("롤 패치 버전").parentElement as HTMLElement;
+    expect(within(row).getByTestId("version-line-end").lastElementChild).toHaveAttribute(
+      "data-testid",
+      "version-value",
+    );
     await waitFor(() => expect(gameVersion).toHaveBeenCalled());
-    await waitFor(() => expect(row).toHaveTextContent("롤 패치-"));
+    await waitFor(() => expect(row).toHaveTextContent("롤 패치 버전-"));
   });
 });

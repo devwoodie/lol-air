@@ -15,6 +15,9 @@ use crate::lcu::watcher::LcuState;
 use crate::matches::state::{MatchError, MatchesState};
 use crate::matches::view::{Lookups, MatchDetail, MatchSummary};
 use crate::patch::{self, GameVersion};
+use crate::releases::{
+    GITHUB_RELEASES, RELEASES_PAGE, Release, ReleaseNotesError, ReleaseNotesState,
+};
 use crate::runes::apply::RuneError;
 use crate::runes::state::RunesState;
 use crate::runes::styles::RuneStyleView;
@@ -25,6 +28,7 @@ use crate::search::state::{SearchState, match_detail, match_page};
 use crate::settings::model::{Settings, SettingsError, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 use crate::updater::{self, UpdateError, UpdateState, UpdateView};
+use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
 pub async fn lcu_status(state: State<'_, LcuState>) -> Result<ConnectionStatus, LcuError> {
@@ -267,4 +271,20 @@ pub async fn check_for_update(
 #[tauri::command]
 pub async fn install_update(app: AppHandle, force: bool) -> Result<(), UpdateError> {
     updater::install_and_restart(&app, force).await
+}
+
+/// 업데이트 내역: 공개 릴리스 최근 5개 (앱 실행 중 캐시)
+#[tauri::command]
+pub async fn get_release_notes(
+    notes: State<'_, ReleaseNotesState>,
+) -> Result<Vec<Release>, ReleaseNotesError> {
+    notes.list(GITHUB_RELEASES).await
+}
+
+/// GitHub 릴리스 페이지를 기본 브라우저로 (주소는 고정)
+#[tauri::command]
+pub fn open_releases_page(app: AppHandle) -> Result<(), ReleaseNotesError> {
+    app.opener()
+        .open_url(RELEASES_PAGE, None::<&str>)
+        .map_err(|_| ReleaseNotesError::Unavailable)
 }

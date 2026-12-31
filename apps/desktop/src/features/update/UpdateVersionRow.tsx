@@ -1,11 +1,13 @@
 import { CircleAlert, LoaderCircle } from "lucide-react";
+import { VersionLine } from "../settings/VersionLine";
 import { useCheckUpdate, useInstallUpdate, useUpdateStatus } from "./queries";
 
+/** 버튼인 게 한눈에 보이게 대표 색 바탕 + 어두운 글자 (확인 중·실패·다시 시도·업데이트 모두 같은 모양) */
 const BUTTON =
-  "rounded-md px-2 py-0.5 text-[11px] text-air-text hover:bg-air-surface-2 focus-visible:outline-2 focus-visible:outline-air-accent disabled:opacity-60";
+  "rounded-md bg-air-accent px-2 py-0.5 text-[11px] font-medium text-air-on-accent transition-colors hover:bg-[#c8f2fa] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-air-accent disabled:opacity-60 motion-reduce:transition-none";
 
 /**
- * 설정 → 정보의 "버전" 줄: 지금 버전 + 업데이트 상태와 버튼.
+ * 설정 → 정보의 "앱 버전" 줄: 지금 버전 + 업데이트 상태와 버튼.
  * 손으로 누른 확인은 결과(최신·새 버전·실패)를 다음 확인 때까지 남긴다.
  * 자동 확인(30초·6시간) 실패는 Rust 가 조용히 넘기므로 여기 실패 문구가 뜨지 않는다.
  */
@@ -41,29 +43,31 @@ export function UpdateVersionRow() {
   }
 
   return (
-    <div className="flex flex-col gap-1 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-air-text">버전</span>
-        <div className="flex items-center gap-2">
-          {state}
-          <span className="text-xs text-air-muted">{status?.currentVersion ?? "—"}</span>
-          {status?.enabled && status.readyVersion && (
-            <button type="button" onClick={install} disabled={isPending} className={BUTTON}>
-              업데이트
-            </button>
-          )}
-          {status?.enabled && !status.readyVersion && (
-            <button
-              type="button"
-              onClick={() => check.mutate()}
-              disabled={checking}
-              className={BUTTON}
-            >
-              {checkFailed ? "다시 시도" : "업데이트 확인"}
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="flex flex-col gap-1">
+      <VersionLine
+        label="앱 버전"
+        extras={
+          <>
+            {state}
+            {status?.enabled && status.readyVersion && (
+              <button type="button" onClick={install} disabled={isPending} className={BUTTON}>
+                업데이트
+              </button>
+            )}
+            {status?.enabled && !status.readyVersion && (
+              <button
+                type="button"
+                onClick={() => check.mutate()}
+                disabled={checking}
+                className={BUTTON}
+              >
+                {checkFailed ? "다시 시도" : "업데이트 확인"}
+              </button>
+            )}
+          </>
+        }
+        value={status?.currentVersion ?? "—"}
+      />
       {confirmInGame && (
         <p className="flex items-center justify-end gap-2 text-[11px] text-air-muted">
           게임이 끝난 뒤에 업데이트할게요

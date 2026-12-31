@@ -76,6 +76,13 @@ export const updaterApi = {
   install: (force: boolean) => invoke<unknown>("install_update", { force }),
 };
 
+/** 업데이트 내역 (GitHub 공개 릴리스, Rust 가 받아 앱 실행 중 캐시) */
+export const releaseNotesApi = {
+  list: () => invoke<unknown>("get_release_notes"),
+  /** GitHub 릴리스 페이지를 기본 브라우저로 */
+  openReleasesPage: () => invoke<unknown>("open_releases_page"),
+};
+
 export const settingsApi = {
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),

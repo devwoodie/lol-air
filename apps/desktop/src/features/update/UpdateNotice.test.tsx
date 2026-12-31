@@ -107,6 +107,19 @@ describe("설정 정보의 버전 줄", () => {
 });
 
 describe("수동 업데이트 확인 결과", () => {
+  it("업데이트 확인·업데이트 버튼은 대표 색 바탕 + 어두운 글자", async () => {
+    vi.mocked(updaterApi.status).mockResolvedValue(status());
+    renderWith(<UpdateVersionRow />);
+    const check = await screen.findByRole("button", { name: "업데이트 확인" });
+    expect(check).toHaveClass("bg-air-accent", "text-air-on-accent");
+    expect(screen.getByText("앱 버전")).toBeInTheDocument();
+    // 순서: 상태 문구·버튼 → 숫자(맨 뒤)
+    const end = screen.getByTestId("version-line-end");
+    expect(end.lastElementChild).toHaveTextContent("0.1.0");
+    expect(end.lastElementChild).toHaveClass("tabular-nums");
+    expect(Array.from(end.children).indexOf(check)).toBeLessThan(end.children.length - 1);
+  });
+
   it("확인하는 동안 로딩 문구, 끝나면 최신이라는 문구가 남는다", async () => {
     vi.mocked(updaterApi.status).mockResolvedValue(status());
     let finish: (value: unknown) => void = () => {};

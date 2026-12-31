@@ -8,6 +8,7 @@ mod live;
 mod matches;
 mod matchmaking;
 mod patch;
+mod releases;
 mod runes;
 mod search;
 mod settings;
@@ -55,12 +56,14 @@ pub fn run() {
             Some(vec![autostart::AUTOSTART_ARG]),
         ))
         .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .manage(LcuState::default())
         .manage(RunesState::default())
         .manage(ChampionState::default())
         .manage(MatchesState::default())
         .manage(SearchState::default())
+        .manage(releases::ReleaseNotesState::default())
         .setup(move |app| {
             app.manage(SettingsState::load(app.handle())?);
             app.manage(updater::UpdateState::new(
@@ -107,6 +110,8 @@ pub fn run() {
             commands::get_update_status,
             commands::check_for_update,
             commands::install_update,
+            commands::get_release_notes,
+            commands::open_releases_page,
         ])
         .build(context)
         .expect("error while building tauri application")

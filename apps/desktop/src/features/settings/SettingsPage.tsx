@@ -6,6 +6,7 @@ import { AutostartRow } from "./AutostartRow";
 import { GameVersionRow } from "./GameVersionRow";
 import { LegalNotice } from "./LegalNotice";
 import { MatchSettingsRows } from "./MatchSettingsRows";
+import { ReleaseNotesRow } from "./ReleaseNotesRow";
 import { RuneAutoApplyRow } from "./RuneAutoApplyRow";
 import { FlashKeyRow } from "./FlashKeyRow";
 
@@ -36,6 +37,7 @@ export function SettingsPage() {
         <SettingsSection title="정보">
           <UpdateVersionRow />
           <GameVersionRow />
+          <ReleaseNotesRow />
           <LegalNotice />
         </SettingsSection>
       </div>

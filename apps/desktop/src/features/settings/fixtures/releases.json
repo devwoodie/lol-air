@@ -1,0 +1,18 @@
+[
+  {
+    "tag_name": "v1.0.1",
+    "name": "LOL.AIR 1.0.1",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-31T02:45:51Z",
+    "body": "## [1.0.1](https://github.com/devwoodie/lol-air/compare/v1.0.0...v1.0.1) (2026-12-31)\r\n\r\n\r\n### 고친 것\r\n\r\n* 업데이트 확인 결과가 화면에 안 보이던 문제 ([74b7c29](https://github.com/devwoodie/lol-air/commit/74b7c297e1326bb7595d035b36c5fde8094130bb))"
+  },
+  {
+    "tag_name": "v1.0.0",
+    "name": "LOL.AIR 1.0.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-31T02:06:03Z",
+    "body": "## 1.0.0 (2026-12-31)\r\n\r\n\r\n### 새 기능\r\n\r\n* Riot 추천 룬 3개, 챔피언 확정 때 자동 적용, 점멸 위치 고정 ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))\r\n* 경기 상세에서 이름을 눌러 소환사 검색 ([8b27503](https://github.com/devwoodie/lol-air/commit/8b2750399cff98180e0996c4899aac29bb631a30))\r\n* 내 최근 전적과 경기 상세, 홈 최근 전적 ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))\r\n* 대표 색을 화면 곳곳에 조금씩 ([5db57cd](https://github.com/devwoodie/lol-air/commit/5db57cda1edad4db6484f0f686b33ec104b697dd))\r\n* 롤 클라이언트 자동 연결, 내 소환사 정보와 솔로·자유 랭크 ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))\r\n* 메뉴 막대(트레이) 상주, 로그인 시 자동 실행, 자동 업데이트 ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))\r\n* 선택 챔피언 화면(룬·게임 속 추천 아이템·스킬) ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))\r\n* 소환사 검색 결과를 메뉴를 옮겨도 유지 ([07c8ac1](https://github.com/devwoodie/lol-air/commit/07c8ac174538f6eb4ebc6f4158938b11040eeb2f))\r\n* 자동 수락(3초 뒤)과 게임 잡힘 알림·효과음 ([fb294e1](https://github.com/devwoodie/lol-air/commit/fb294e1454c4bfb144269369b79d812b177072e6))"
+  }
+]
