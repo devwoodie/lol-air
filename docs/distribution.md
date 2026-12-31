@@ -6,9 +6,11 @@ GitHub Actions + [tauri-action](https://github.com/tauri-apps/tauri-action) (`.g
 
 | 워크플로             | 언제                                                      | 하는 일                                                                                                                                                                    |
 | -------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | main push, PR                                             | typecheck·lint·test·스크립트 테스트·prettier·cargo fmt·clippy·cargo test (Ubuntu, 네트워크가 필요한 `#[ignore]` 테스트는 안 돌림)                                          |
+| `ci.yml`             | main push, PR                                             | typecheck·lint·test·스크립트 테스트·prettier·cargo fmt·clippy·cargo test·화면 빌드 검사(Ubuntu, `#[ignore]` 테스트 제외, 출시 봇 PR 제외)                                  |
 | `release.yml`        | release-please 가 부름, 비상용 `v*` 태그 push·손으로 실행 | Mac 유니버설(.dmg + 업데이트용 .app.tar.gz)·Windows NSIS(.exe) 빌드 → Releases **드래프트** + `latest.json`. 배포 앱은 `VITE_SEARCH_ENABLED=false`(정식 키 전이라 검색 끔) |
 | `release-please.yml` | main push                                                 | "출시 vX.Y.Z" PR 을 열어 두고, 머지되면 태그·드래프트 릴리스를 만들고 `release.yml` 을 부른다                                                                              |
+
+**CI 가 검사하는 범위**: 출시 봇의 "출시 vX.Y.Z" PR(`release-please--…` 브랜치)에서는 CI 를 돌리지 않는다 — 버전·노트만 바뀌고 코드는 main 의 CI 에서 이미 검사했기 때문이다. main 의 CI 에는 타입·린트·테스트·서식·Rust 검사와 함께 **화면 빌드 검사**(데스크톱 화면 `tsc && vite build` 를 배포와 같이 `VITE_SEARCH_ENABLED=false` 로, 소개 페이지 `next build` 를 Riot 키 없이)가 들어 있다. 설치 파일(Tauri 묶음·서명) 빌드 오류는 출시 빌드(드래프트)에서 잡힌다.
 
 Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 쓴다. 공개 레포라 무료. 묶음 종류는 플랫폼별 설정 파일로 나눈다: `tauri.macos.conf.json`(app·dmg, 애드혹 서명 `signingIdentity: "-"`), `tauri.windows.conf.json`(nsis, msi 는 뺌 — 업데이트는 NSIS 기준).
 

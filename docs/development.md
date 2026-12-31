@@ -70,6 +70,8 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 5. 사람이 지시하면 커밋한다. 커밋과 푸시는 따로 지시하고, 한 번의 지시는 그때까지의 변경에만 적용된다.
 6. 푸시 → GitHub Actions 의 CI 결과를 확인한다.
 
+**CI 가 검사하는 범위**: 출시 봇의 "출시 vX.Y.Z" PR(`release-please--…` 브랜치)에서는 CI 를 돌리지 않는다 — 버전·노트만 바뀌고 코드는 main 의 CI 에서 이미 검사했기 때문이다. main 의 CI 에는 타입·린트·테스트·서식·Rust 검사와 함께 **화면 빌드 검사**(데스크톱 화면 `tsc && vite build` 를 배포와 같이 `VITE_SEARCH_ENABLED=false` 로, 소개 페이지 `next build` 를 Riot 키 없이)가 들어 있다. 설치 파일(Tauri 묶음·서명) 빌드 오류는 출시 빌드(드래프트)에서 잡힌다.
+
 ### 커밋 규칙
 
 - 한국어, 제목은 `종류: 무엇을` 한 줄. 서명 줄(Co-Authored-By 등)은 넣지 않는다.

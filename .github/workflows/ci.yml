@@ -1,5 +1,7 @@
-# 검사: main 에 push 하거나 PR 을 열면 타입·린트·테스트·서식·Rust 검사를 돌린다.
+# 검사: main 에 push 하거나 PR 을 열면 타입·린트·테스트·서식·Rust 검사와 화면 빌드 검사를 돌린다.
 # 네트워크가 필요한 Rust 테스트(#[ignore])는 cargo test 기본값대로 돌리지 않는다.
+# 출시 봇 PR(release-please--…)은 버전·노트만 바뀌므로 돌리지 않는다. pull_request 의 branches 필터는
+# 받는 쪽(base) 브랜치 기준이라, 보내는 쪽(head) 브랜치는 job 의 if 로 거른다. 건너뛴 job 은 통과로 친다.
 name: CI
 
 on:
@@ -16,6 +18,7 @@ concurrency:
 
 jobs:
   check:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -79,3 +82,38 @@ jobs:
       - name: Rust 테스트
         working-directory: apps/desktop/src-tauri
         run: cargo test
+
+  # 화면 빌드 검사: 데스크톱 화면(tsc + vite build)과 소개 페이지(next build). 결과물은 올리지 않는다.
+  # 설치 파일(Tauri 묶음) 빌드는 출시 빌드(드래프트)에서 잡힌다.
+  build:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 데스크톱 화면 빌드 (배포와 같이 검색 끔)
+        env:
+          VITE_SEARCH_ENABLED: "false"
+        run: pnpm --filter @lol-air/desktop build
+
+      - name: Next 빌드 캐시
+        uses: actions/cache@v6
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/**/*.ts', 'apps/web/**/*.tsx', 'apps/web/**/*.css', 'packages/shared/src/**/*.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-${{ runner.os }}-
+
+      # Riot 키 없이 빌드돼야 한다(검색 API 는 요청 때 환경 변수를 읽음)
+      - name: 소개 페이지 빌드 (Riot 키 없이)
+        run: pnpm --filter @lol-air/web build
