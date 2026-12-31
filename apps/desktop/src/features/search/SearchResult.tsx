@@ -1,11 +1,11 @@
 import type { SearchSummoner } from "@lol-air/shared";
 import { RotateCw } from "lucide-react";
-import { useState } from "react";
 import { MatchDetailContent, useRememberDetailPlayers } from "../matches/MatchDetailView";
 import { MatchRow } from "../matches/MatchRow";
 import { ProfileCard } from "../summoner/ProfileCard";
 import { RankCard } from "../summoner/RankCard";
 import { searchErrorMessage, useSearchMatchDetail, useSearchMatches } from "./queries";
+import { useSearchStore } from "./store";
 
 function SearchMatchDetail({ matchId, puuid }: { matchId: string; puuid: string }) {
   const { data, isError, isPending } = useSearchMatchDetail(matchId, puuid);
@@ -46,7 +46,8 @@ function MatchesSkeleton() {
 
 function SearchMatches({ puuid }: { puuid: string }) {
   const matches = useSearchMatches(puuid);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const expanded = useSearchStore((state) => state.expanded);
+  const setExpanded = useSearchStore((state) => state.setExpanded);
 
   if (matches.isPending) return <MatchesSkeleton />;
   if (matches.isError && !matches.data) {
@@ -71,7 +72,7 @@ function SearchMatches({ puuid }: { puuid: string }) {
               key={id}
               match={match}
               expanded={expanded === id}
-              onToggle={() => setExpanded((current) => (current === id ? null : id))}
+              onToggle={() => setExpanded(expanded === id ? null : id)}
             >
               <SearchMatchDetail matchId={id} puuid={puuid} />
             </MatchRow>

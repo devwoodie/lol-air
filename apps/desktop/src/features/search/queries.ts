@@ -8,17 +8,23 @@ const PAGE_SIZE = 10;
 /** 검색은 KR 고정 (다른 지역은 나중) */
 export const SEARCH_PLATFORM = "kr";
 
-/** 같은 사람을 다시 찾으면 1분 동안은 다시 묻지 않는다 (서버도 1분 캐시) */
-const SUMMONER_STALE_MS = 60_000;
+/** 소환사·목록: 몇 분 동안은 다시 묻지 않는다(새로고침 버튼으로 바로 다시) */
+const SUMMONER_STALE_MS = 5 * 60_000;
+/** 앱이 켜져 있는 동안은 화면을 떠나도 캐시를 지우지 않는다(더 보기로 받은 페이지 포함) */
+const KEEP_WHILE_RUNNING = Infinity;
+
+export const searchSummonerKey = (riotId: string) => ["search", "summoner", riotId.toLowerCase()];
+export const searchMatchesKey = (puuid: string) => ["search", "matches", puuid];
 
 export function useSearchSummoner(riotId: string | null) {
   const { apiBase } = searchConfig();
   return useQuery({
-    queryKey: ["search", "summoner", riotId?.toLowerCase()],
+    queryKey: searchSummonerKey(riotId ?? ""),
     queryFn: async () =>
       SearchSummonerSchema.parse(await searchApi.summoner(apiBase, riotId ?? "", SEARCH_PLATFORM)),
     enabled: riotId !== null,
     staleTime: SUMMONER_STALE_MS,
+    gcTime: KEEP_WHILE_RUNNING,
   });
 }
 
@@ -26,7 +32,7 @@ export function useSearchSummoner(riotId: string | null) {
 export function useSearchMatches(puuid: string | null) {
   const { apiBase } = searchConfig();
   return useInfiniteQuery({
-    queryKey: ["search", "matches", puuid],
+    queryKey: searchMatchesKey(puuid ?? ""),
     queryFn: async ({ pageParam }) =>
       MatchListSchema.parse(await searchApi.matches(apiBase, puuid ?? "", pageParam)),
     initialPageParam: 0,
@@ -34,6 +40,7 @@ export function useSearchMatches(puuid: string | null) {
       last.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
     enabled: puuid !== null,
     staleTime: SUMMONER_STALE_MS,
+    gcTime: KEEP_WHILE_RUNNING,
   });
 }
 
@@ -44,6 +51,7 @@ export function useSearchMatchDetail(matchId: string, puuid: string) {
     queryKey: ["search", "detail", matchId, puuid],
     queryFn: async () => MatchDetailSchema.parse(await searchApi.detail(apiBase, matchId, puuid)),
     staleTime: Infinity,
+    gcTime: KEEP_WHILE_RUNNING,
   });
 }
 

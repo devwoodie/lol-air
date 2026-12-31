@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { searchConfig } from "../../lib/search-config";
 import { searchApi } from "../../lib/tauri";
 import { DETAIL, match } from "../matches/fixtures";
+import { useNavigationStore } from "../navigation/store";
 import { useKnownPlayersStore } from "./known-players";
+import { useSearchStore } from "./store";
 import { SearchPage } from "./SearchPage";
 
 vi.mock("../../lib/tauri", () => ({
@@ -67,6 +69,8 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   useKnownPlayersStore.setState({ players: [] });
+  useNavigationStore.getState().reset();
+  useSearchStore.getState().clear();
 });
 
 describe("소환사 검색", () => {
@@ -290,5 +294,142 @@ describe("추천 소환사", () => {
       championId: 102,
     });
     expect(players.some((p) => p.riotId.startsWith("Hide on bush"))).toBe(false);
+  });
+});
+
+describe("이름 눌러 검색", () => {
+  it("다른 화면에서 넘겨준 이름(pendingSearch)으로 바로 검색", async () => {
+    useNavigationStore.getState().openSearch("바람의검객#KR1");
+    renderPage();
+    expect(await screen.findByText("바람의검객")).toBeInTheDocument();
+    expect(searchApi.summoner).toHaveBeenCalledWith(API, "바람의검객#KR1", "kr");
+    expect(input()).toHaveValue("바람의검객#KR1");
+    expect(useNavigationStore.getState().pendingSearch).toBeNull();
+    // 최근 검색에도 남는다
+    expect(
+      within(screen.getByRole("list", { name: "최근 검색" })).getByRole("button", {
+        name: "바람의검객#KR1",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("검색 결과 상세의 다른 이름을 누르면 같은 화면에서 새 검색, 이전 소환사로 돌아가기", async () => {
+    renderPage();
+    search("바람의검객#KR1");
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    fireEvent.click(within(rows()[0] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+    const [ours] = await within(rows()[0] as HTMLElement).findAllByRole("table");
+    vi.mocked(searchApi.summoner).mockResolvedValueOnce({
+      ...SUMMONER,
+      gameName: "플레이어2",
+      puuid: "p2".padEnd(78, "0"),
+    });
+    fireEvent.click(within(ours as HTMLElement).getByRole("button", { name: "플레이어2#KR1" }));
+    await waitFor(() =>
+      expect(searchApi.summoner).toHaveBeenLastCalledWith(API, "플레이어2#KR1", "kr"),
+    );
+    expect(input()).toHaveValue("플레이어2#KR1");
+    expect(await screen.findByText("플레이어2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "이전 소환사 바람의검객#KR1" }));
+    expect(input()).toHaveValue("바람의검객#KR1");
+    expect(await screen.findByText("바람의검객")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /이전 소환사/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("다른 메뉴에 갔다 와도 검색 결과 유지", () => {
+  /** 같은 QueryClient 에서 검색 화면을 내렸다가(다른 메뉴) 다시 올린다 */
+  function renderSwitchable() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <main>
+          <SearchPage />
+        </main>
+      </QueryClientProvider>,
+    );
+    return {
+      leave: () =>
+        view.rerender(
+          <QueryClientProvider client={client}>
+            <main>
+              <p>다른 메뉴</p>
+            </main>
+          </QueryClientProvider>,
+        ),
+      back: () =>
+        view.rerender(
+          <QueryClientProvider client={client}>
+            <main>
+              <SearchPage />
+            </main>
+          </QueryClientProvider>,
+        ),
+    };
+  }
+
+  it("결과·더 보기·펼친 경기·이전 소환사가 그대로, 다시 요청하지 않는다", async () => {
+    const { leave, back } = renderSwitchable();
+    search("바람의검객#KR1");
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    // 다른 사람으로 갔다가(이전 소환사 쌓임) 그 사람 결과에서 더 보기·경기 펼치기
+    vi.mocked(searchApi.summoner).mockResolvedValueOnce({ ...SUMMONER, gameName: "두번째" });
+    search("두번째#KR1");
+    expect(await screen.findByText("두번째")).toBeInTheDocument();
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    await waitFor(() => expect(rows()).toHaveLength(14));
+    fireEvent.click(within(rows()[2] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+    await within(rows()[2] as HTMLElement).findAllByRole("table");
+    const calls = {
+      summoner: vi.mocked(searchApi.summoner).mock.calls.length,
+      matches: vi.mocked(searchApi.matches).mock.calls.length,
+      detail: vi.mocked(searchApi.detail).mock.calls.length,
+    };
+
+    leave();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    back();
+
+    expect(input()).toHaveValue("두번째#KR1");
+    expect(screen.getByText("두번째")).toBeInTheDocument();
+    expect(rows()).toHaveLength(14);
+    expect(within(rows()[2] as HTMLElement).getAllByRole("button")[0]).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "이전 소환사 바람의검객#KR1" })).toBeInTheDocument();
+    expect(vi.mocked(searchApi.summoner).mock.calls.length).toBe(calls.summoner);
+    expect(vi.mocked(searchApi.matches).mock.calls.length).toBe(calls.matches);
+    expect(vi.mocked(searchApi.detail).mock.calls.length).toBe(calls.detail);
+  });
+
+  it("스크롤 위치를 기억했다가 돌아오면 되돌린다", async () => {
+    const { leave, back } = renderSwitchable();
+    search("바람의검객#KR1");
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const main = screen.getByRole("main");
+    main.scrollTop = 240;
+    leave();
+    expect(useSearchStore.getState().scrollTop).toBe(240);
+    back();
+    await waitFor(() => expect(screen.getByRole("main").scrollTop).toBe(240));
+  });
+
+  it("새로고침 버튼은 그 소환사를 다시 불러온다", async () => {
+    renderSwitchable();
+    expect(screen.queryByRole("button", { name: "새로고침" })).not.toBeInTheDocument();
+    search("바람의검객#KR1");
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const summonerCalls = vi.mocked(searchApi.summoner).mock.calls.length;
+    const matchesCalls = vi.mocked(searchApi.matches).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
+    await waitFor(() =>
+      expect(vi.mocked(searchApi.summoner).mock.calls.length).toBe(summonerCalls + 1),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(searchApi.matches).mock.calls.length).toBeGreaterThan(matchesCalls),
+    );
   });
 });
