@@ -87,7 +87,7 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 �
 
 다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 5분 캐시 — 새 릴리스를 공개하면 최대 5분 뒤 반영, 호출은 시간당 약 12번)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 항상 Windows 버튼을 앞·주 버튼(글래시어)으로, Mac 을 뒤·보조 버튼으로 둔다(롤은 대부분 Windows 에서 해서 OS 감지 없이 고정, 휴대폰이면 PC 에서 내려받으라는 안내만). 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
 
-소개 페이지는 한국어 `/`(`app/(ko)`)와 영어 `/en`(`app/(en)`)이 루트 레이아웃을 따로 둬 `<html lang>` 이 각각 ko·en 이고, 문구는 `apps/web/content/landing.ts` 한 파일에 모여 있다(hreflang ko/en). 이용약관 `/terms`·개인정보처리방침 `/privacy`(한국어 먼저, 영어 아래, 시행일 2026-12-31, 문의 메일은 `apps/web/lib/legal.ts`)가 소개 페이지 바닥글·README·앱 설정 → 정보의 "법적 고지"에 연결돼 있다. Riot 정식 키 신청 때 사이트 소유 확인 파일을 요구하면 `apps/web/public/` 에 넣는다(파일 이름·내용은 Riot 안내를 따른다) — 그러면 `https://lol-air.devwoodie.com/<파일 이름>` 으로 열린다.
+소개 페이지는 한국어 `/`(`app/(ko)`)와 영어 `/en`(`app/(en)`)이 루트 레이아웃을 따로 둬 `<html lang>` 이 각각 ko·en 이고, 문구는 `apps/web/content/landing.ts` 한 파일에 모여 있다(hreflang ko/en). 이용약관 `/terms`·개인정보처리방침 `/privacy`(한국어 먼저, 영어 아래, 시행일 2026-12-31, 문의 메일은 `apps/web/lib/legal.ts`)가 소개 페이지 바닥글·README·앱 설정 → 정보의 "법적 고지"에 연결돼 있다. Riot 사이트 소유 확인 파일은 `apps/web/public/riot.txt`(`https://lol-air.devwoodie.com/riot.txt`, Riot 이 준 문자열 한 줄·끝 줄바꿈 없음)이고 **지우지 않는다**([riot-policy](riot-policy.md#정식-키-신청)).
 
 ## 첫 실행 경고 안내
 

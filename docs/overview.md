@@ -12,9 +12,10 @@
 
 ## 지금 상태
 
-- **1.0.x 출시**: Mac(유니버설)·Windows 설치 파일, 자동 업데이트. 내려받기는 [GitHub Releases](https://github.com/devwoodie/lol-air/releases/latest)와 소개 페이지 [lol-air.devwoodie.com](https://lol-air.devwoodie.com)
+- **최신 공개 1.1.0**: Windows·Mac(유니버설) 설치 파일, 자동 업데이트. 내려받기는 [GitHub Releases](https://github.com/devwoodie/lol-air/releases/latest)와 소개 페이지 [lol-air.devwoodie.com](https://lol-air.devwoodie.com)
+- 소개 페이지는 한국어(`/`)·영어(`/en`), 이용약관(`/terms`)·개인정보처리방침(`/privacy`)이 있다
 - 로컬 기능(롤 클라이언트 연결·자동 수락·룬·선택 챔피언·내 전적·트레이·자동 실행·자동 업데이트)은 모두 동작한다
-- **소환사 검색**은 개발 빌드에서만 켜져 있고, Riot 정식(Production) 키 승인을 기다린다([riot-policy](riot-policy.md))
+- **소환사 검색**은 개발 빌드에서만 켜져 있고, Riot 정식(Production) 키를 신청해 심사 중이다([riot-policy](riot-policy.md#정식-키-신청))
 - 기능별 상태는 [features-v1](features-v1.md), 다음 할 일은 [roadmap](roadmap.md)
 
 ## 왜
