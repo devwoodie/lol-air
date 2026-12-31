@@ -1,20 +1,79 @@
 import { DISCLAIMER_EN, DISCLAIMER_KO } from "@lol-air/shared";
-import { Feather } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { getLatestRelease } from "../lib/latest-release";
+import { REPO_PAGE } from "../lib/release";
+import { AppPreview } from "./_components/AppPreview";
+import { DownloadButtons } from "./_components/DownloadButtons";
+import { Faq, Features, Install } from "./_components/Sections";
+import { SiteLogo } from "./_components/SiteLogo";
 
-export default function Home() {
+/** 빌드 때 고정 (요청 시각을 읽지 않아 페이지가 정적으로 남는다) */
+const COPYRIGHT_YEAR = 2026;
+
+function GitHubLink({ className = "" }: { className?: string }) {
+  return (
+    <a
+      href={REPO_PAGE}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-air-muted hover:bg-air-surface hover:text-air-text focus-visible:outline-2 focus-visible:outline-air-accent ${className}`}
+    >
+      GitHub
+      <ExternalLink className="size-3.5" aria-hidden />
+      <span className="sr-only">(새 탭)</span>
+    </a>
+  );
+}
+
+/** 소개 페이지: 무엇인지 알고 바로 내려받는 곳 (Riot 정식 키 신청의 제품 웹사이트) */
+export default async function Home() {
+  const release = await getLatestRelease();
   return (
     <>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 py-16">
-        <section className="flex flex-col gap-4">
-          <Feather className="size-8" aria-hidden />
-          <h1 className="text-5xl font-semibold tracking-tight">LOL.AIR</h1>
-          <p className="text-lg text-muted">가볍게 켜 두는 롤 보조 프로그램</p>
-          <p className="text-sm text-muted">Mac · Windows 개발 중</p>
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+        <SiteLogo className="h-5" />
+        <GitHubLink />
+      </header>
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
+        <section
+          aria-labelledby="hero"
+          className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]"
+        >
+          <div className="flex flex-col gap-5">
+            <h1
+              id="hero"
+              className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl"
+            >
+              가볍게 켜 두는
+              <br />롤 보조 프로그램
+            </h1>
+            <p className="text-[15px] leading-relaxed text-air-muted">
+              자동 수락, 추천 룬 자동 적용, 전적까지. 롤을 켜면 알아서 연결돼요.
+            </p>
+            <DownloadButtons release={release} />
+            <p className="text-[12px] text-air-faint">
+              {release && <>v{release.version} · </>}Mac(M칩·인텔) · Windows 10 이상 · 무료
+            </p>
+          </div>
+          <AppPreview />
         </section>
+
+        <Features />
+        <Install />
+        <Faq />
       </main>
-      <footer className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-6 pb-10 text-xs leading-relaxed text-muted">
-        <p>{DISCLAIMER_KO}</p>
-        <p lang="en">{DISCLAIMER_EN}</p>
+
+      <footer className="bg-air-side">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-8 text-[12px] leading-relaxed text-air-faint sm:px-6">
+          <p>{DISCLAIMER_KO}</p>
+          <p lang="en">{DISCLAIMER_EN}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-air-muted">
+            <span>© {COPYRIGHT_YEAR} LOL.AIR</span>
+            {release && <span>v{release.version}</span>}
+            <GitHubLink className="-ml-2" />
+          </div>
+        </div>
       </footer>
     </>
   );

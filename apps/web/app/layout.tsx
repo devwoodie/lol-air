@@ -10,7 +10,7 @@ const DESCRIPTION =
 // opengraph-image.tsx, twitter-image.tsx)이 자동으로 넣는다.
 export const metadata: Metadata = {
   metadataBase: new URL("https://lol-air.devwoodie.com"),
-  title: "LOL.AIR",
+  title: "LOL.AIR — 가볍게 켜 두는 롤 보조 프로그램",
   description: DESCRIPTION,
   openGraph: {
     type: "website",

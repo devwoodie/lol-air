@@ -74,6 +74,10 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # 물어보면 비밀번호 �
 - **키 백업 필수**: 비공개 키를 잃어버려 새 키로 바꾸면, 이미 설치된 앱은 새 서명을 믿지 못해 자동 업데이트가 안 된다(사용자가 새 버전을 직접 받아 다시 설치해야 함). 비공개 키 파일과 비밀번호를 안전한 곳 두 군데 이상에 보관한다.
 - 개발 빌드(`tauri dev`)와 공개 키가 비어 있는 빌드에서는 업데이트 플러그인을 붙이지 않는다(설정 정보에 "개발 버전").
 
+## 소개 페이지
+
+`https://lol-air.devwoodie.com` (apps/web, Vercel). 다운로드 버튼은 서버가 GitHub API `releases/latest`(인증 없음, 1시간 캐시)에서 공개된 최신 릴리스의 `.dmg`·`-setup.exe` 주소와 버전을 읽어 쓰고, 방문자 OS 버튼을 앞에·강조한다. 못 받거나 공개 릴리스가 없으면 두 버튼 모두 `releases/latest` 페이지(새 탭)로 가고 버전은 숨긴다. 앱 화면 그림은 지금 HTML 흉내이고, 캡처를 `apps/web/public/screens/home.png` 에 넣고 `apps/web/lib/screens.ts` 의 값을 바꾸면 그 그림으로 바뀐다.
+
 ## 첫 실행 경고 안내
 
 OS 코드 서명이 없어서 처음 한 번 경고가 뜬다. 소개 페이지에 그림으로 안내한다(릴리스 본문에도 짧게).
