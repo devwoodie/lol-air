@@ -49,9 +49,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_ID: ${{ steps.release-id.outputs.id }}
           VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        # 드래프트 릴리스는 name 만 PATCH 하면 tag_name 이 "untagged-…" 로 풀린다(1.0.1 에서 겪음).
+        # 그래서 태그와 드래프트 상태를 같이 보내 그대로 붙잡아 둔다. 드래프트 여부는 지금 값을 읽어 그대로
+        # 돌려준다(release-please-config.json 의 draft 를 false 로 바꿔 자동 공개할 때 다시 드래프트가 되지 않게)
         run: |
+          draft=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" --jq .draft)
           gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
-            -f name="LOL.AIR ${VERSION}" --jq .name
+            -f name="LOL.AIR ${VERSION}" \
+            -f tag_name="${TAG}" \
+            -F draft="${draft}" \
+            --jq '"\(.name) · \(.tag_name) · draft=\(.draft)"'
 
   build:
     needs: release-please
