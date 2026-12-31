@@ -56,7 +56,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
               aria-controls={`${baseId}-panel`}
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onChange(tab.value)}
-              className={`rounded-md px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-air-accent motion-reduce:transition-none ${isSelected ? "bg-air-surface-2 font-medium text-air-text" : "text-air-muted hover:text-air-text"}`}
+              className={`rounded-md px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-air-accent motion-reduce:transition-none ${isSelected ? "relative bg-air-surface-2 font-medium text-air-text after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-air-accent" : "text-air-muted hover:text-air-text"}`}
             >
               {tab.label}
             </button>

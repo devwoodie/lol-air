@@ -57,7 +57,7 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
           <h1 className="text-[15px] font-semibold text-air-text">{name}</h1>
           {details?.title && <p className="truncate text-xs text-air-muted">{details.title}</p>}
           {position && (
-            <span className="self-center rounded-full bg-air-surface-2 px-1.5 py-[3px] text-[10px] leading-none text-air-muted">
+            <span className="self-center rounded-full bg-air-accent/15 px-1.5 py-[3px] text-[10px] leading-none font-medium text-air-accent">
               {position}
             </span>
           )}
@@ -91,7 +91,7 @@ export function ChampionPage() {
   const { view, ended, phase } = useSelectedChampionStore();
   if (!view || view.championId === null) {
     return (
-      <PageLayout title="선택 챔피언">
+      <PageLayout title="선택 챔피언" icon={Swords}>
         <EmptyState icon={Swords} title="챔피언을 고르면 열려요" preparing={false} />
       </PageLayout>
     );

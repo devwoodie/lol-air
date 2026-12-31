@@ -31,7 +31,10 @@ export function MatchesPage() {
 
   return (
     <div className="flex h-full flex-col gap-3 p-5">
-      <h1 className="text-sm font-semibold text-air-text">전적</h1>
+      <h1 className="flex items-center gap-1.5 text-sm font-semibold text-air-text">
+        <History className="size-3.5 text-air-accent" strokeWidth={2} aria-hidden />
+        전적
+      </h1>
       {isError ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
           <p className="text-xs text-air-muted">전적을 불러오지 못했어요</p>

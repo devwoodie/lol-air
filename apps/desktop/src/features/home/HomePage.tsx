@@ -1,3 +1,4 @@
+import { House } from "lucide-react";
 import { PageLayout } from "../../components/PageLayout";
 import { ReadyCheckBanner } from "../matchmaking/ReadyCheckBanner";
 import { useConnectionStore } from "../connection/store";
@@ -19,7 +20,7 @@ export function HomePage() {
   }
 
   return (
-    <PageLayout title="홈">
+    <PageLayout title="홈" icon={House}>
       <ReadyCheckBanner />
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
         <SummonerView />

@@ -8,10 +8,12 @@ interface RankCardProps {
   title: string;
   /** 큐 정보가 없으면 null (언랭크와 같게 보여 준다) */
   rank: QueueRank | null;
+  /** LP 숫자를 대표 색으로 (홈의 솔로 랭크) */
+  accentLp?: boolean;
 }
 
 /** 솔로·자유 랭크 카드. 언랭크도 같은 모양(엠블럼 + 티어 + LP·승패 한 줄). 같은 격자 줄이라 높이가 같다. */
-export function RankCard({ title, rank }: RankCardProps) {
+export function RankCard({ title, rank, accentLp = false }: RankCardProps) {
   const titleId = useId();
   const tier = rank?.tier ?? null;
   const wins = rank?.wins ?? 0;
@@ -37,7 +39,9 @@ export function RankCard({ title, rank }: RankCardProps) {
           <p className="truncate text-[11px] text-air-muted">
             {tier ? (
               <>
-                {rank?.leaguePoints ?? 0} LP
+                <span className={accentLp ? "font-semibold text-air-accent" : ""}>
+                  {rank?.leaguePoints ?? 0} LP
+                </span>
                 {rate !== null && (
                   <>
                     {" "}

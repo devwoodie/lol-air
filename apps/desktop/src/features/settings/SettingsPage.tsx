@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { PageLayout } from "../../components/PageLayout";
 import { UpdateVersionRow } from "../update/UpdateVersionRow";
@@ -22,7 +23,7 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
 
 export function SettingsPage() {
   return (
-    <PageLayout title="설정" width="narrow">
+    <PageLayout title="설정" width="narrow" icon={Settings}>
       <div className="flex flex-col gap-5">
         <SettingsSection title="기능">
           <MatchSettingsRows detailed />

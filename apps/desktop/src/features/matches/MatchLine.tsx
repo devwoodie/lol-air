@@ -5,6 +5,7 @@ import { championIconUrl } from "../../lib/cdragon";
 import { formatDuration, relativeTime } from "../../lib/time";
 import { ItemSlots } from "./ItemSlots";
 import { RESULT_LABEL } from "./result";
+import { kdaTone } from "./summary";
 import { RESULT_TONE } from "./tone";
 
 interface MatchLineProps {
@@ -59,7 +60,7 @@ export function MatchLine({ match, expanded, onClick }: MatchLineProps) {
         <span className="font-semibold whitespace-nowrap text-air-text tabular-nums">
           {match.kills} / <span className="text-air-loss">{match.deaths}</span> / {match.assists}
         </span>
-        <span className="text-[10.5px] text-air-muted">
+        <span className={`text-[10.5px] ${kdaTone(match.kda) || "text-air-muted"}`}>
           {match.kda === "Perfect" ? "Perfect" : `${match.kda} : 1`}
         </span>
       </div>

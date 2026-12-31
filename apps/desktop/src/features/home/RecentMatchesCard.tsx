@@ -81,15 +81,13 @@ export function RecentMatchesCard({ className = "" }: { className?: string }) {
             className="text-[10.5px] text-air-faint"
           >
             {summary.games}판 {summary.wins}승 {summary.losses}패{" "}
-            <span className={summary.winRate >= 50 ? "text-air-win" : "text-air-loss"}>
-              {summary.winRate}%
-            </span>
+            <span className="font-semibold text-air-accent">{summary.winRate}%</span>
           </span>
         )}
         <button
           type="button"
           onClick={() => navigate("matches")}
-          className="ml-auto flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] text-air-muted hover:bg-air-surface-2 hover:text-air-text focus-visible:outline-2 focus-visible:outline-air-accent"
+          className="ml-auto flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] text-air-accent hover:bg-air-surface-2 focus-visible:outline-2 focus-visible:outline-air-accent"
         >
           전체 보기
           <ChevronRight className="size-3" aria-hidden />

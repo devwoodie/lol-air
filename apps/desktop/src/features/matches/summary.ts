@@ -62,3 +62,17 @@ export function summarize(matches: MatchSummary[]): MatchesSummary | null {
     kda: deaths === 0 ? "Perfect" : (takedowns / deaths).toFixed(2),
   };
 }
+
+/** 잘한 판(KDA 3.0 이상·Perfect)만 대표 색. 승패 색과 겹치지 않게 숫자에만 쓴다 */
+export const GOOD_KDA = 3;
+
+export function isGoodKda(kda: string): boolean {
+  if (kda === "Perfect") return true;
+  const ratio = Number.parseFloat(kda);
+  return Number.isFinite(ratio) && ratio >= GOOD_KDA;
+}
+
+/** 대표 색 글자 클래스, 아니면 빈 문자열 */
+export function kdaTone(kda: string): string {
+  return isGoodKda(kda) ? "text-air-accent" : "";
+}

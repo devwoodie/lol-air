@@ -1,5 +1,5 @@
 import { match } from "./fixtures";
-import { summarize } from "./summary";
+import { isGoodKda, kdaTone, summarize } from "./summary";
 
 describe("최근 전적 요약", () => {
   it("다시하기는 승패·승률에서 뺀다", () => {
@@ -45,5 +45,17 @@ describe("최근 전적 요약", () => {
       winRate: 0,
     });
     expect(summarize([])).toBeNull();
+  });
+});
+
+describe("잘한 판 KDA 표시", () => {
+  it("3.0 이상·Perfect 만 대표 색", () => {
+    expect(isGoodKda("3.00")).toBe(true);
+    expect(isGoodKda("10.00")).toBe(true);
+    expect(isGoodKda("Perfect")).toBe(true);
+    expect(isGoodKda("2.99")).toBe(false);
+    expect(isGoodKda("abc")).toBe(false);
+    expect(kdaTone("4.50")).toBe("text-air-accent");
+    expect(kdaTone("1.00")).toBe("");
   });
 });

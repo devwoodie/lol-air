@@ -34,7 +34,7 @@ export function SummonerView() {
     <div className="flex w-full flex-col gap-2">
       <ProfileCard summoner={summoner.data} />
       <div className="grid grid-cols-2 gap-2">
-        <RankCard title="솔로 랭크" rank={ranked.data.solo} />
+        <RankCard title="솔로 랭크" rank={ranked.data.solo} accentLp />
         <RankCard title="자유 랭크" rank={ranked.data.flex} />
       </div>
     </div>

@@ -14,6 +14,13 @@ function NavButton({ item }: { item: NavItem }) {
 
   return (
     <li className="group relative">
+      {active && (
+        <span
+          aria-hidden="true"
+          data-testid="nav-active-bar"
+          className="absolute top-1/2 -left-2.5 h-3 w-0.5 -translate-y-1/2 rounded-full bg-air-accent"
+        />
+      )}
       <button
         type="button"
         aria-label={item.label}
@@ -70,6 +77,13 @@ function ChampionNavButton({ item }: { item: NavItem }) {
 
   return (
     <li className="group relative">
+      {active && (
+        <span
+          aria-hidden="true"
+          data-testid="nav-active-bar"
+          className="absolute top-1/2 -left-2.5 h-3 w-0.5 -translate-y-1/2 rounded-full bg-air-accent"
+        />
+      )}
       <button
         type="button"
         aria-label={name}

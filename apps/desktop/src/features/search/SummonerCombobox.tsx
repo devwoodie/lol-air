@@ -109,8 +109,11 @@ export function SummonerCombobox({
 
   return (
     <div className="relative flex-1">
-      <label className="flex items-center gap-2 rounded-lg bg-air-surface px-3 py-1.5 ring-1 ring-transparent transition-[background-color,box-shadow] duration-150 focus-within:bg-air-surface-2 focus-within:ring-air-accent/30 motion-reduce:transition-none">
-        <Search className="size-3.5 text-air-faint" aria-hidden />
+      <label className="group flex items-center gap-2 rounded-lg bg-air-surface px-3 py-1.5 ring-1 ring-transparent transition-[background-color,box-shadow] duration-150 focus-within:bg-air-surface-2 focus-within:ring-air-accent/30 motion-reduce:transition-none">
+        <Search
+          className="size-3.5 text-air-faint transition-colors duration-150 group-focus-within:text-air-accent motion-reduce:transition-none"
+          aria-hidden
+        />
         <input
           type="search"
           role="combobox"
