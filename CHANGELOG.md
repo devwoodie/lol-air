@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/devwoodie/lol-air/compare/v1.0.0...v1.0.1) (2026-12-31)
+
+
+### 고친 것
+
+* 업데이트 확인 결과가 화면에 안 보이던 문제 ([74b7c29](https://github.com/devwoodie/lol-air/commit/74b7c297e1326bb7595d035b36c5fde8094130bb))
+
 ## 1.0.0 (2026-12-31)
 
 

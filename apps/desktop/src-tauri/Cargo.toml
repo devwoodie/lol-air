@@ -1,6 +1,6 @@
 [package]
 name = "lol-air"
-version = "1.0.0"
+version = "1.0.1"
 description = "LOL.AIR — 가볍게 켜 두는 롤 보조 프로그램"
 authors = ["devwoodie"]
 edition = "2024"
