@@ -44,6 +44,9 @@ pub enum UpdateError {
     InGame,
     #[error("업데이트를 설치하지 못했어요")]
     Failed,
+    /// 확인·내려받기 실패 (공개된 릴리스가 없어 latest.json 이 404 인 경우 포함)
+    #[error("업데이트를 확인하지 못했어요")]
+    CheckFailed,
 }
 
 impl ErrorKind for UpdateError {
@@ -53,6 +56,7 @@ impl ErrorKind for UpdateError {
             Self::NotReady => "notReady",
             Self::InGame => "inGame",
             Self::Failed => "failed",
+            Self::CheckFailed => "checkFailed",
         }
     }
 }
@@ -130,16 +134,18 @@ fn send_ready_notification(app: &AppHandle, version: &str) {
         .show();
 }
 
-/// 확인 → 새 버전이면 내려받기만. 실패는 조용히 넘기고 다음 확인 때 다시
-pub async fn check_and_download(app: &AppHandle) {
+/// 확인 → 새 버전이면 내려받기만. 실패는 CheckFailed 로 돌려준다
+/// (자동 확인은 이 오류를 무시해 조용히 다음 확인 때 다시, 수동 확인은 화면에 보인다).
+/// "새 버전 없음"은 Ok — 실패와 구분된다.
+pub async fn check_and_download(app: &AppHandle) -> Result<(), UpdateError> {
     let state = app.state::<UpdateState>();
     if !state.enabled {
-        return;
+        return Ok(());
     }
     {
         let mut inner = state.inner.lock().await;
         if inner.checking || inner.ready.is_some() {
-            return;
+            return Ok(());
         }
         inner.checking = true;
     }
@@ -161,7 +167,7 @@ pub async fn check_and_download(app: &AppHandle) {
         Err(error) => Err(error),
     };
 
-    let ready_version = {
+    let outcome = {
         let mut inner = state.inner.lock().await;
         inner.checking = false;
         match downloaded {
@@ -170,25 +176,26 @@ pub async fn check_and_download(app: &AppHandle) {
                 inner.ready = Some(ready);
                 inner.up_to_date = false;
                 inner.notify_pending = true;
-                Some(version)
+                Ok(Some(version))
             }
             Ok(None) => {
                 inner.up_to_date = true;
-                None
+                Ok(None)
             }
             Err(error) => {
-                // 알림 없이 기록만 (주소·키는 담지 않는 짧은 문구)
+                // 이유는 기록만 (공개된 릴리스가 없으면 latest.json 404 등). 공개 주소라 담아도 된다
                 eprintln!("업데이트 확인 실패: {error}");
-                None
+                Err(UpdateError::CheckFailed)
             }
         }
     };
     emit_view(app).await;
 
-    if let Some(version) = ready_version {
-        crate::tray::show_update_item(app, &version);
+    if let Ok(Some(version)) = &outcome {
+        crate::tray::show_update_item(app, version);
         notify_if_idle(app, current_phase(app).await.as_deref()).await;
     }
+    outcome.map(|_| ())
 }
 
 /// 준비 알림이 밀려 있고 지금 바쁘지 않으면 한 번 보낸다
@@ -228,7 +235,8 @@ pub fn spawn_checks(app: AppHandle) {
         loop {
             tokio::time::sleep(next_check_delay(first)).await;
             first = false;
-            check_and_download(&app).await;
+            // 자동 확인 실패는 조용히 (다음 확인 때 다시)
+            let _ = check_and_download(&app).await;
         }
     });
 }
@@ -300,6 +308,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(UpdateError::InGame).unwrap(),
             json!({ "kind": "inGame", "message": "게임이 끝난 뒤에 업데이트할게요" })
+        );
+        assert_eq!(
+            serde_json::to_value(UpdateError::CheckFailed).unwrap(),
+            json!({ "kind": "checkFailed", "message": "업데이트를 확인하지 못했어요" })
         );
     }
 }

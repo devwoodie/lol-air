@@ -105,3 +105,55 @@ describe("설정 정보의 버전 줄", () => {
     await waitFor(() => expect(updaterApi.install).toHaveBeenCalledWith(false));
   });
 });
+
+describe("수동 업데이트 확인 결과", () => {
+  it("확인하는 동안 로딩 문구, 끝나면 최신이라는 문구가 남는다", async () => {
+    vi.mocked(updaterApi.status).mockResolvedValue(status());
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(updaterApi.check).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderWith(<UpdateVersionRow />);
+    fireEvent.click(await screen.findByRole("button", { name: "업데이트 확인" }));
+    expect(await screen.findByText("확인하는 중…")).toBeInTheDocument();
+    act(() => finish(status({ upToDate: true })));
+    expect(await screen.findByText("최신 버전이에요")).toBeInTheDocument();
+    expect(screen.queryByText("확인하는 중…")).not.toBeInTheDocument();
+  });
+
+  it("새 버전이 있으면 새 버전 표시와 업데이트 버튼", async () => {
+    vi.mocked(updaterApi.status).mockResolvedValue(status());
+    vi.mocked(updaterApi.check).mockResolvedValue(status({ readyVersion: "v1.1.0" }));
+    renderWith(<UpdateVersionRow />);
+    fireEvent.click(await screen.findByRole("button", { name: "업데이트 확인" }));
+    expect(await screen.findByText("새 버전 v1.1.0 있음")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "업데이트" })).toBeInTheDocument();
+  });
+
+  it("확인하지 못하면 문구와 다시 시도가 남고, 다시 시도로 다시 확인", async () => {
+    vi.mocked(updaterApi.status).mockResolvedValue(status());
+    vi.mocked(updaterApi.check)
+      .mockRejectedValueOnce({ kind: "checkFailed", message: "업데이트를 확인하지 못했어요" })
+      .mockResolvedValueOnce(status({ upToDate: true }));
+    renderWith(<UpdateVersionRow />);
+    fireEvent.click(await screen.findByRole("button", { name: "업데이트 확인" }));
+    expect(await screen.findByText("업데이트를 확인하지 못했어요")).toBeInTheDocument();
+    // 상태 이벤트가 와도(확인 끝) 실패 문구는 사라지지 않는다
+    act(() => emit?.(status()));
+    expect(screen.getByText("업데이트를 확인하지 못했어요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+    expect(await screen.findByText("최신 버전이에요")).toBeInTheDocument();
+    expect(screen.queryByText("업데이트를 확인하지 못했어요")).not.toBeInTheDocument();
+    expect(updaterApi.check).toHaveBeenCalledTimes(2);
+  });
+
+  it("자동 확인이 실패해도(상태만 바뀜) 실패 문구는 없다", async () => {
+    vi.mocked(updaterApi.status).mockResolvedValue(status());
+    renderWith(<UpdateVersionRow />);
+    await screen.findByRole("button", { name: "업데이트 확인" });
+    act(() => emit?.(status({ checking: true })));
+    expect(await screen.findByText("확인하는 중…")).toBeInTheDocument();
+    act(() => emit?.(status({ checking: false })));
+    await waitFor(() => expect(screen.queryByText("확인하는 중…")).not.toBeInTheDocument());
+    expect(screen.queryByText("업데이트를 확인하지 못했어요")).not.toBeInTheDocument();
+    expect(screen.queryByText("최신 버전이에요")).not.toBeInTheDocument();
+  });
+});

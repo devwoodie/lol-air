@@ -252,13 +252,14 @@ pub async fn get_update_status(updates: State<'_, UpdateState>) -> Result<Update
     Ok(updates.view().await)
 }
 
-/// 지금 확인 (새 버전이면 내려받기까지). 꺼져 있으면 그대로 상태만
+/// 지금 확인 (새 버전이면 내려받기까지). 꺼져 있으면 그대로 상태만.
+/// 확인하지 못하면(공개된 릴리스가 없어 404 등) checkFailed — "새 버전 없음"(upToDate)과 구분
 #[tauri::command]
 pub async fn check_for_update(
     app: AppHandle,
     updates: State<'_, UpdateState>,
 ) -> Result<UpdateView, UpdateError> {
-    updater::check_and_download(&app).await;
+    updater::check_and_download(&app).await?;
     Ok(updates.view().await)
 }
 
