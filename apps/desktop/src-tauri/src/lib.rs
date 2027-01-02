@@ -18,6 +18,7 @@ mod settings;
 mod spells;
 mod tray;
 mod updater;
+mod window_icon;
 
 use champion::state::ChampionState;
 use lcu::watcher::{LcuState, watch};
@@ -81,6 +82,10 @@ pub fn run() {
             // 백엔드(LCU 감시 → 자동 수락·룬·알림)는 창과 상관없이 늘 시작한다
             tauri::async_runtime::spawn(watch(app.handle().clone()));
             autostart::enable_by_default(app.handle());
+            // 보이기 전에 넣어야 처음부터 Alt+Tab·작업 표시줄에 앱 아이콘이 나온다 (Windows)
+            if let Some(window) = app.get_webview_window(tray::MAIN_WINDOW) {
+                window_icon::set_large_icon(&window);
+            }
             // 창은 숨긴 채 만들어지고(tauri.conf.json visible false) 준비가 끝나면 보인다.
             // 컴퓨터를 켤 때 자동 실행돼도 켜진 줄 알 수 있게 똑같이 보인다
             tray::show_main_window(app.handle());

@@ -23,7 +23,7 @@ use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 use text::{hide_hint_body, left_click_opens_window, should_show_hide_hint, status_line, tooltip};
 
 const TRAY_ID: &str = "main";
-const MAIN_WINDOW: &str = "main";
+pub const MAIN_WINDOW: &str = "main";
 
 const MENU_OPEN: &str = "open";
 const MENU_AUTO_ACCEPT: &str = "auto-accept";
