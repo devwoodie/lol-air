@@ -68,6 +68,7 @@ Tauri 이벤트·명령
 | `get_champion_record`              | 명령   | `{ championId, map }` → `{ games, wins, losses, kda }`. 선택 챔피언 머리글의 내 기록                                                                                                                                                                          |
 | `matchmaking://ready-check`        | 이벤트 | 수락 창이 바뀔 때 `{ state, playerResponse, autoAcceptAt? }` (autoAcceptAt 은 자동 수락 예정 유닉스 ms)                                                                                                                                                       |
 | `settings://changed`               | 이벤트 | 설정이 바뀌면 전체 설정                                                                                                                                                                                                                                       |
+| `settings://lock`                  | 이벤트 | 큐를 돌리는 중이라 자동 수락·게임 잡힘 알림·룬/스펠 자동 적용을 못 바꾸면 `true`. 처음 값은 `get_settings_lock`                                                                                                                                               |
 | `get_settings` / `update_settings` | 명령   | 설정 조회 / 부분 갱신(`{ autoAccept?: { enabled? }, matchFoundNotify?: { enabled? }, runeAutoApply?: { enabled? }, flashKey?: "keep"\|"D"\|"F" }`, 모르는 필드는 거부)                                                                                        |
 | `champselect://changed`            | 이벤트 | 챔피언 선택 상태 `{ active, championId, championName, position, locked, recommendations[], appliedIndex, error }`                                                                                                                                             |
 | `runes://applied`                  | 이벤트 | 룬 적용 결과 `{ pageName, ok, error }`                                                                                                                                                                                                                        |
@@ -120,6 +121,8 @@ Tauri 이벤트·명령
 7. 효과음: 화면이 `matchmaking://ready-check` 의 "찾음"을 받으면 Web Audio 로 합성한 2음 차임(약 0.5초)을 한 번 낸다(같은 수락 창에서는 한 번, "게임 잡힘 알림" 이 켜져 있을 때만). 파일이 없고, 웹뷰 자동재생 정책 때문에 앱 첫 클릭 때 AudioContext 를 깨워 둔다. 창이 숨겨진 상태에서도 재생되는지는 확인 필요. OS 알림음이 안 나는 경우(개발 빌드·알림 권한 꺼짐·집중 모드)에도 소리가 나게 하려는 것.
 
 설정은 tauri-plugin-store 의 `settings.json` 하나에 저장하고 Rust 가 주인이다. 기본값: 자동 수락 꺼짐, 게임 잡힘 알림 켜짐. 저장값이 틀리면 기본값을 쓰고, 모르는 필드(예전 `delaySec` 등)는 무시하고 읽는다.
+**큐 중 잠금**(`settings/lock.rs`): 게임 단계가 Matchmaking·ReadyCheck·ChampSelect 인 동안 자동 수락·게임 잡힘 알림·룬/스펠 자동 적용을 화면과 트레이에서 바꿀 수 없다. 게임이 시작되거나 큐·챔피언 선택이 취소되거나 롤 연결이 끊기면 풀린다. 막 연결됐을 때는 지금 단계를 한 번 읽는다.
+
 알림·설정 저장은 Rust 에서만 쓰므로 웹뷰 capabilities 에 플러그인 권한을 따로 열지 않았다.
 
 **실제 클라이언트로 확인 필요**: ready-check 필드와 상태 이름, 404 동작, accept 응답 코드, 알림음 이름(macOS `NSUserNotificationDefaultSoundName`, Windows `Default`)과 개발 빌드에서 알림이 뜨는지.
@@ -131,7 +134,8 @@ Tauri 이벤트·명령
    (`/lol-game-data/assets/v1/` 뒤를 소문자로 → `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/...`, 실제 주소 200 확인함).
 3. 적용: 페이지 목록에서 "LOL.AIR " 로 시작하고 편집 가능한 우리 페이지가 있으면 그것만 PUT, 없으면 빈 칸에 POST, 칸이 가득 찼으면 사용자 페이지 하나에 PUT, 그다음 현재 페이지로 지정.
    **우리 페이지나 빈 칸이 있으면 사용자 페이지는 건드리지 않는다.** 칸은 지울 수 있는(사용자가 만든) 페이지 수로 센다. 가득 찼거나 클라이언트가 만들기를 거절하면(4xx) 지금 쓰는 페이지(기본 제공 페이지를 쓰는 중이면 마지막 사용자 페이지)에 이름까지 덮어쓴다. 그 뒤로는 그 페이지가 우리 페이지라 다른 사용자 페이지는 그대로다. 덮어쓸 페이지도 없으면 아무것도 보내지 않고 안내한다. 룬이 9개가 아니면 보내지 않는다.
-4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번의 룬과 스펠을 적용한다(pick intent 로는 하지 않음). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
+4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번의 룬과 스펠을 적용한다(pick intent 나 눌러만 둔 상태로는 하지 않음). 확정은 세션 `actions` 에서 내 `pick` 차례의 `completed` 로 보고, 내 픽 차례가 없으면(칼바람) 챔피언이 정해진 것을 확정으로 본다(필드는 확인 필요). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
+   추천을 받다가 오류가 나면 1·2·4·8초 간격으로 네 번까지 다시 받고, 그동안 자동 적용을 미뤘다가 받으면 적용한다. 챔피언이 바뀌면 그만둔다(빈 목록은 오류가 아니라 다시 받지 않는다).
 5. 세션 Delete 또는 게임 단계가 ChampSelect 가 아니면 상태를 비운다.
 
 페이지 이름은 `LOL.AIR {챔피언}`, 25자를 넘으면 자른다.
