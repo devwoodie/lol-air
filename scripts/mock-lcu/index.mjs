@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   cycleSpells,
+  hoverNextChampion,
   lockNextChampion,
   myChampionId,
   mySpells,
@@ -289,7 +290,7 @@ function printUsage() {
   print("    [q] 매칭 시작/취소(찾는 중 시간이 매초 늘어남)");
   print("    [r] 게임 잡힘(10초 안에 수락 안 하면 만료)  [x] 클라이언트에서 직접 거절");
   print(
-    "    [c] 챔피언 선택 시작(미드)  [p] 내 챔피언 고정(아리 ↔ 신드라)  [e] 챔피언 선택 끝 / 게임 끝",
+    "    [c] 챔피언 선택 시작(미드)  [h] 눌러만 두기  [p] 내 챔피언 확정(아리 ↔ 신드라)  [e] 챔피언 선택 끝 / 게임 끝",
   );
   print("    [a] 칼바람 챔피언 선택 시작(아리로 바로 정해짐, 맵 12)");
   print("    [g] 게임 시작(챔피언 선택 중이면 끝내고 게임 중으로)");
@@ -403,8 +404,10 @@ function champSelectAction(key) {
   }
   if (key === "e" && !state.champSelect && state.inGame) return endGame();
   if (!state.champSelect) return print("챔피언 선택 중이 아닙니다. [c] 로 시작하세요.");
+  if (key === "h")
+    return setChampSelect(hoverNextChampion(state.champSelect), "Update", "눌러만 둠");
   if (key === "p")
-    return setChampSelect(lockNextChampion(state.champSelect), "Update", "챔피언 고정");
+    return setChampSelect(lockNextChampion(state.champSelect), "Update", "챔피언 확정");
   if (key === "s") return changeSpells(cycleSpells(state.champSelect), "사람이 클라이언트에서");
   return setChampSelect(null, "Delete", "챔피언 선택 끝");
 }
@@ -471,6 +474,7 @@ const ACTIONS = {
   x: declineByUser,
   c: () => champSelectAction("c"),
   a: () => champSelectAction("a"),
+  h: () => champSelectAction("h"),
   p: () => champSelectAction("p"),
   e: () => champSelectAction("e"),
   s: () => champSelectAction("s"),

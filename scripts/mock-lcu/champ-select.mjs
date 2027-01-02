@@ -68,6 +68,9 @@ export function startChampSelect() {
       },
       ...OTHERS.slice(2),
     ],
+    actions: [
+      [{ actorCellId: MY_CELL, type: "pick", championId: 0, completed: false, isInProgress: true }],
+    ],
     timer: { phase: "BAN_PICK" },
   };
 }
@@ -136,10 +139,45 @@ export function myChampionId(session) {
   );
 }
 
-/** [p] 내 챔피언 고정: 처음엔 아리, 다시 누르면 아리 ↔ 신드라 */
+/** 내 픽 차례를 바꾼다 (칼바람처럼 차례가 없으면 그대로) */
+function setMyPick(session, championId, completed) {
+  const picked = mapMe(session, (member) => ({ ...member, championId, championPickIntent: 0 }));
+  if (!session.actions) return picked;
+  return {
+    ...picked,
+    actions: session.actions.map((group) =>
+      group.map((action) =>
+        action.actorCellId === session.localPlayerCellId && action.type === "pick"
+          ? { ...action, championId, completed, isInProgress: !completed }
+          : action,
+      ),
+    ),
+  };
+}
+
+export function isMyPickCompleted(session) {
+  return (session.actions ?? [])
+    .flat()
+    .some(
+      (action) =>
+        action.actorCellId === session.localPlayerCellId &&
+        action.type === "pick" &&
+        action.completed,
+    );
+}
+
+const nextChampion = (session) => (myChampionId(session) === ARI ? SYNDRA : ARI);
+
+/** [h] 확정하지 않고 눌러만 두기: 아리 ↔ 신드라. 이미 확정했으면 그대로 */
+export function hoverNextChampion(session) {
+  if (!session.actions || isMyPickCompleted(session)) return session;
+  return setMyPick(session, nextChampion(session), false);
+}
+
+/** [p] 내 챔피언 확정: 눌러 둔 챔피언(없으면 아리), 이미 확정했으면 아리 ↔ 신드라 */
 export function lockNextChampion(session) {
-  const next = myChampionId(session) === ARI ? SYNDRA : ARI;
-  return mapMe(session, (member) => ({ ...member, championId: next, championPickIntent: 0 }));
+  const hovered = session.actions && !isMyPickCompleted(session) ? myChampionId(session) : 0;
+  return setMyPick(session, hovered || nextChampion(session), true);
 }
 
 function mapMe(session, change) {

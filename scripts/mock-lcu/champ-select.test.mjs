@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { myChampionId, startAramChampSelect, startChampSelect } from "./champ-select.mjs";
+import {
+  hoverNextChampion,
+  isMyPickCompleted,
+  lockNextChampion,
+  myChampionId,
+  startAramChampSelect,
+  startChampSelect,
+} from "./champ-select.mjs";
 import { recommendedPages } from "./data.mjs";
 import { gameflowSession, initialState } from "./state.mjs";
 
@@ -41,6 +48,28 @@ describe("칼바람 챔피언 선택 (mock)", () => {
     const pages = recommendedPages(103, "middle", 11);
     assert.deepEqual(pages[0].summonerSpellIds, [4, 12]);
     assert.ok(pages.every((page) => page.summonerSpellIds.length === 2));
+  });
+});
+
+describe("챔피언 누르기와 확정 (mock)", () => {
+  it("[h] 는 눌러만 두고, [p] 는 눌러 둔 챔피언을 확정한다", () => {
+    const first = hoverNextChampion(startChampSelect());
+    assert.equal(myChampionId(first), 103);
+    assert.equal(isMyPickCompleted(first), false);
+    const second = hoverNextChampion(first);
+    assert.equal(myChampionId(second), 134);
+    const locked = lockNextChampion(second);
+    assert.equal(myChampionId(locked), 134);
+    assert.equal(isMyPickCompleted(locked), true);
+    assert.equal(hoverNextChampion(locked), locked);
+    assert.equal(myChampionId(lockNextChampion(locked)), 103);
+  });
+
+  it("누르지 않고 [p] 면 아리 확정, 칼바람은 [p] 로 바뀐다", () => {
+    const locked = lockNextChampion(startChampSelect());
+    assert.equal(myChampionId(locked), 103);
+    assert.equal(isMyPickCompleted(locked), true);
+    assert.equal(myChampionId(lockNextChampion(startAramChampSelect())), 134);
   });
 });
 
