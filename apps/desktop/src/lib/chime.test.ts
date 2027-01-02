@@ -1,4 +1,5 @@
-import { CHIME_DURATION_SEC, playChime, primeAudio, resetChimeForTest } from "./chime";
+import { MATCH_FOUND_SOUNDS } from "@lol-air/shared";
+import { playChime, primeAudio, resetChimeForTest } from "./chime";
 
 interface Ramp {
   kind: string;
@@ -68,37 +69,52 @@ afterEach(() => {
 });
 
 describe("게임 잡힘 효과음", () => {
-  it("두 음을 차례로, 전체 0.4~0.6초", () => {
-    playChime();
+  it("차임: 두 음을 차례로, 전체 0.4~0.6초", () => {
+    playChime("chime");
     expect(created.oscillators).toHaveLength(2);
     const [first, second] = created.oscillators as [FakeOscillator, FakeOscillator];
     expect(second.startAt).toBeGreaterThan(first.startAt);
     const end = Math.max(first.stopAt, second.stopAt) - first.startAt;
     expect(end).toBeGreaterThanOrEqual(0.4);
     expect(end).toBeLessThanOrEqual(0.6);
-    expect(CHIME_DURATION_SEC).toBeLessThanOrEqual(0.6);
   });
 
-  it("소리는 0 에서 시작해 0 근처로 끝난다 (딸깍 소리 없게)", () => {
-    playChime();
+  it.each(MATCH_FOUND_SOUNDS)("%s: 1.5초 안에 끝나고, 0 에서 시작해 0 근처로 끝난다", (sound) => {
+    playChime(sound);
+    expect(created.oscillators.length).toBeGreaterThan(0);
+    const starts = created.oscillators.map((o) => o.startAt);
+    const stops = created.oscillators.map((o) => o.stopAt);
+    expect(Math.max(...stops) - Math.min(...starts)).toBeLessThanOrEqual(1.5);
     for (const { gain } of created.gains) {
-      const first = gain.ramps[0];
-      const last = gain.ramps.at(-1);
-      expect(first?.value).toBe(0);
-      expect(last?.value).toBeLessThanOrEqual(0.001);
-      expect(Math.max(...gain.ramps.map((r) => r.value))).toBeLessThanOrEqual(0.3);
+      expect(gain.ramps[0]?.value).toBe(0);
+      expect(gain.ramps.at(-1)?.value).toBeLessThanOrEqual(0.001);
     }
+    // 같이 시작하는 음을 더해도 너무 크지 않다
+    for (const at of new Set(starts)) {
+      const together = created.gains.filter((_, index) => starts[index] === at);
+      const peaks = together.map(({ gain }) => Math.max(...gain.ramps.map((r) => r.value)));
+      expect(peaks.reduce((sum, peak) => sum + peak, 0)).toBeLessThanOrEqual(0.3);
+    }
+  });
+
+  it("소리마다 음이 다르다", () => {
+    const tunes = MATCH_FOUND_SOUNDS.map((sound) => {
+      created.oscillators = [];
+      playChime(sound);
+      return created.oscillators.map((o) => o.frequency.ramps[0]?.value).join();
+    });
+    expect(new Set(tunes).size).toBe(MATCH_FOUND_SOUNDS.length);
   });
 
   it("AudioContext 가 없으면 조용히 넘어간다", () => {
     vi.stubGlobal("AudioContext", undefined);
-    expect(() => playChime()).not.toThrow();
+    expect(() => playChime("chime")).not.toThrow();
     expect(() => primeAudio()).not.toThrow();
   });
 
   it("첫 클릭 때 resume, 실패해도 조용히", async () => {
     primeAudio();
-    playChime();
+    playChime("chime");
     expect(created.oscillators).toHaveLength(2);
 
     resetChimeForTest();

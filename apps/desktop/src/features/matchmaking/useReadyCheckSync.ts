@@ -18,9 +18,10 @@ export function useReadyCheckSync() {
 
   useEffect(() => {
     /** 게임 잡힘 알림이 켜져 있을 때만 소리 (설정을 아직 못 받았으면 기본값) */
-    const soundOn = () =>
-      (queryClient.getQueryData<Settings>(SETTINGS_KEY) ?? DEFAULT_SETTINGS).matchFoundNotify
-        .enabled;
+    const playFound = () => {
+      const settings = queryClient.getQueryData<Settings>(SETTINGS_KEY) ?? DEFAULT_SETTINGS;
+      if (settings.matchFoundNotify.enabled) playChime(settings.matchFoundSound);
+    };
 
     const { show, clear } = useReadyCheckStore.getState();
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -42,7 +43,7 @@ export function useReadyCheckSync() {
         // 같은 수락 창에 다시 와도 소리는 처음 한 번만
         const alreadyFound = useReadyCheckStore.getState().banner?.kind === "found";
         show({ kind: "found", autoAcceptAt });
-        if (!alreadyFound && soundOn()) playChime();
+        if (!alreadyFound) playFound();
         return;
       }
       // 수락 창이 끝남: 결과 표시는 타이머가 지우고, 찾음 표시는 바로 지운다

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUTO_ACCEPT_DELAY_SEC,
   DEFAULT_SETTINGS,
+  MATCH_FOUND_SOUNDS,
   QueueSearchSchema,
   ReadyCheckEventSchema,
   SettingsSchema,
@@ -12,6 +13,7 @@ describe("설정 스키마", () => {
     expect(SettingsSchema.parse(DEFAULT_SETTINGS)).toEqual({
       autoAccept: { enabled: false },
       matchFoundNotify: { enabled: true },
+      matchFoundSound: "chime",
       runeAutoApply: { enabled: true },
       flashKey: "keep",
       lpChangeNotify: { enabled: true },
@@ -36,6 +38,17 @@ describe("설정 스키마", () => {
     expect(QueueSearchSchema.safeParse({ startedAt: "x" }).success).toBe(false);
   });
 
+  it("효과음: 없으면 차임(예전 값 호환), 모르는 소리는 거부", () => {
+    const { matchFoundSound: _omit, ...old } = DEFAULT_SETTINGS;
+    expect(SettingsSchema.parse(old).matchFoundSound).toBe("chime");
+    for (const matchFoundSound of MATCH_FOUND_SOUNDS) {
+      expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, matchFoundSound }).success).toBe(true);
+    }
+    expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, matchFoundSound: "x" }).success).toBe(
+      false,
+    );
+  });
+
   it("점멸 위치는 keep·D·F 만", () => {
     expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, flashKey: "D" }).success).toBe(true);
     expect(SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, flashKey: "G" }).success).toBe(false);
@@ -57,6 +70,7 @@ describe("설정 스키마", () => {
     ).toEqual({
       autoAccept: { enabled: true },
       matchFoundNotify: { enabled: false },
+      matchFoundSound: "chime",
       runeAutoApply: { enabled: false },
       flashKey: "F",
       lpChangeNotify: { enabled: true },

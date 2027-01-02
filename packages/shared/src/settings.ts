@@ -12,6 +12,11 @@ export const FLASH_KEYS = ["keep", "D", "F"] as const;
 export const FlashKeySchema = z.enum(FLASH_KEYS);
 export type FlashKey = z.infer<typeof FlashKeySchema>;
 
+/** 게임 잡힘 효과음. 소리는 데스크톱 앱 화면(lib/chime.ts)이 합성한다 */
+export const MATCH_FOUND_SOUNDS = ["chime", "bell", "marimba", "alarm"] as const;
+export const MatchFoundSoundSchema = z.enum(MATCH_FOUND_SOUNDS);
+export type MatchFoundSound = z.infer<typeof MatchFoundSoundSchema>;
+
 /** 모르는 필드(예전 delaySec 등)는 버리고 읽는다. */
 export const SettingsSchema = z.object({
   autoAccept: z.object({
@@ -20,6 +25,8 @@ export const SettingsSchema = z.object({
   matchFoundNotify: z.object({
     enabled: z.boolean(),
   }),
+  /** 게임이 잡혔을 때 나는 효과음 (게임 잡힘 알림이 켜져 있을 때만, 기본 차임) */
+  matchFoundSound: MatchFoundSoundSchema.default("chime"),
   /** 챔피언을 확정하면 추천 1번의 룬(LOL.AIR 페이지)과 스펠을 적용 */
   runeAutoApply: z.object({
     enabled: z.boolean(),
@@ -39,6 +46,7 @@ export type Settings = z.infer<typeof SettingsSchema>;
 export interface SettingsPatch {
   autoAccept?: Partial<Settings["autoAccept"]>;
   matchFoundNotify?: Partial<Settings["matchFoundNotify"]>;
+  matchFoundSound?: MatchFoundSound;
   runeAutoApply?: Partial<Settings["runeAutoApply"]>;
   flashKey?: FlashKey;
   lpChangeNotify?: Partial<Settings["lpChangeNotify"]>;
@@ -47,6 +55,7 @@ export interface SettingsPatch {
 export const DEFAULT_SETTINGS: Settings = {
   autoAccept: { enabled: false },
   matchFoundNotify: { enabled: true },
+  matchFoundSound: "chime",
   runeAutoApply: { enabled: true },
   flashKey: "keep",
   lpChangeNotify: { enabled: true },

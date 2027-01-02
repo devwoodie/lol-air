@@ -1,7 +1,6 @@
 import { AUTO_ACCEPT_DELAY_SEC } from "@lol-air/shared";
-import { Volume2 } from "lucide-react";
 import { ToggleRow } from "../../components/ToggleRow";
-import { playChime } from "../../lib/chime";
+import { MatchFoundSoundRow } from "./MatchFoundSoundRow";
 import { useSettings, useUpdateSettings } from "./useSettings";
 import { useSettingsLocked } from "./useSettingsLock";
 
@@ -30,22 +29,11 @@ export function MatchSettingsRows({ detailed = false }: { detailed?: boolean }) 
       <ToggleRow
         label="게임 잡힘 알림"
         description={detailed ? "데스크톱 알림과 효과음으로 알려요" : undefined}
-        extra={
-          detailed && (
-            <button
-              type="button"
-              onClick={playChime}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-air-muted transition-colors hover:bg-air-surface-2 hover:text-air-text"
-            >
-              <Volume2 className="size-3" aria-hidden />
-              들어 보기
-            </button>
-          )
-        }
         checked={settings?.matchFoundNotify.enabled ?? false}
         disabled={disabled}
         onChange={(enabled) => update({ matchFoundNotify: { enabled } })}
       />
+      {detailed && <MatchFoundSoundRow />}
     </>
   );
 }

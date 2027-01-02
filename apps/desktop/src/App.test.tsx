@@ -271,6 +271,7 @@ beforeEach(() => {
     matchFoundNotify: { ...DEFAULT_SETTINGS.matchFoundNotify, ...patch.matchFoundNotify },
     runeAutoApply: { ...DEFAULT_SETTINGS.runeAutoApply, ...patch.runeAutoApply },
     lpChangeNotify: { ...DEFAULT_SETTINGS.lpChangeNotify, ...patch.lpChangeNotify },
+    matchFoundSound: patch.matchFoundSound ?? DEFAULT_SETTINGS.matchFoundSound,
     flashKey: patch.flashKey ?? DEFAULT_SETTINGS.flashKey,
   }));
   vi.mocked(runesApi.champSelect).mockResolvedValue(INACTIVE_CHAMP_SELECT);
@@ -1285,6 +1286,7 @@ describe("게임 잡힘 효과음", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
     const toggle = await screen.findByRole("switch", { name: "게임 잡힘 알림" });
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+    expect(screen.getByRole("radio", { name: "차임" })).toBeDisabled();
     act(() => emitReadyCheck(FOUND));
     expect(playChime).not.toHaveBeenCalled();
   });
@@ -1300,8 +1302,33 @@ describe("게임 잡힘 효과음", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
     const features = screen.getByRole("region", { name: "기능" });
     expect(features).toHaveTextContent("데스크톱 알림과 효과음으로 알려요");
-    fireEvent.click(within(features).getByRole("button", { name: "들어 보기" }));
+    const listen = within(features).getByRole("button", { name: "들어 보기" });
+    await waitFor(() => expect(listen).toBeEnabled());
+    fireEvent.click(listen);
     expect(playChime).toHaveBeenCalledTimes(1);
+    expect(playChime).toHaveBeenLastCalledWith("chime");
+  });
+
+  it("효과음은 고를 때 조용하고, 들어 보기와 다음 게임에서 그 소리가 난다", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    const bell = within(screen.getByRole("radiogroup", { name: "효과음" })).getByRole("radio", {
+      name: "종",
+    });
+    await waitFor(() => expect(bell).toBeEnabled());
+    fireEvent.click(bell);
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith({ matchFoundSound: "bell" }),
+    );
+    await waitFor(() => expect(bell).toHaveAttribute("aria-checked", "true"));
+    expect(playChime).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "들어 보기" }));
+    expect(playChime).toHaveBeenLastCalledWith("bell");
+    // 앞 테스트에서 남은 수락 창 표시를 지우고 시작
+    act(() => emitReadyCheck({ state: "None", playerResponse: "None" }));
+    act(() => emitReadyCheck(FOUND));
+    expect(playChime).toHaveBeenCalledTimes(2);
+    expect(playChime).toHaveBeenLastCalledWith("bell");
   });
 });
 

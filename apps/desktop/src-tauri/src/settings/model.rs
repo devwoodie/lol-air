@@ -24,6 +24,17 @@ pub struct MatchFoundNotify {
     pub enabled: bool,
 }
 
+/// 게임이 잡혔을 때 화면이 내는 효과음. 소리는 화면(lib/chime.ts)이 합성한다
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MatchFoundSound {
+    #[default]
+    Chime,
+    Bell,
+    Marimba,
+    Alarm,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuneAutoApply {
@@ -54,6 +65,9 @@ impl Default for LpChangeNotify {
 pub struct Settings {
     pub auto_accept: AutoAccept,
     pub match_found_notify: MatchFoundNotify,
+    /// 예전 파일에 없으면 차임
+    #[serde(default)]
+    pub match_found_sound: MatchFoundSound,
     /// 예전 파일에 없으면 기본값(켜짐)
     #[serde(default)]
     pub rune_auto_apply: RuneAutoApply,
@@ -71,6 +85,7 @@ impl Default for Settings {
         Self {
             auto_accept: AutoAccept { enabled: false },
             match_found_notify: MatchFoundNotify { enabled: true },
+            match_found_sound: MatchFoundSound::default(),
             rune_auto_apply: RuneAutoApply::default(),
             flash_key: FlashKey::Keep,
             lp_change_notify: LpChangeNotify::default(),
@@ -109,6 +124,7 @@ pub struct LpChangeNotifyPatch {
 pub struct SettingsPatch {
     pub auto_accept: Option<AutoAcceptPatch>,
     pub match_found_notify: Option<MatchFoundNotifyPatch>,
+    pub match_found_sound: Option<MatchFoundSound>,
     pub rune_auto_apply: Option<RuneAutoApplyPatch>,
     pub flash_key: Option<FlashKey>,
     pub lp_change_notify: Option<LpChangeNotifyPatch>,
@@ -144,6 +160,7 @@ pub fn apply_patch(current: Settings, patch: SettingsPatch) -> Settings {
                 .and_then(|change| change.enabled)
                 .unwrap_or(current.match_found_notify.enabled),
         },
+        match_found_sound: patch.match_found_sound.unwrap_or(current.match_found_sound),
         rune_auto_apply: RuneAutoApply {
             enabled: patch
                 .rune_auto_apply
@@ -254,6 +271,7 @@ mod tests {
             json!({
                 "autoAccept": { "enabled": false },
                 "matchFoundNotify": { "enabled": true },
+                "matchFoundSound": "chime",
                 "runeAutoApply": { "enabled": true },
                 "flashKey": "keep",
                 "lpChangeNotify": { "enabled": true }
@@ -275,6 +293,29 @@ mod tests {
         );
         assert!(!off.lp_change_notify.enabled);
         assert!(off.auto_accept.enabled);
+    }
+
+    #[test]
+    fn 효과음은_기본_차임_예전_파일도_차임_고를_수_있다() {
+        let old = from_stored(Some(json!({
+            "autoAccept": { "enabled": true },
+            "matchFoundNotify": { "enabled": true }
+        })));
+        assert_eq!(old.match_found_sound, MatchFoundSound::Chime);
+        for (raw, sound) in [
+            ("chime", MatchFoundSound::Chime),
+            ("bell", MatchFoundSound::Bell),
+            ("marimba", MatchFoundSound::Marimba),
+            ("alarm", MatchFoundSound::Alarm),
+        ] {
+            let next = apply_patch(old, patch(json!({ "matchFoundSound": raw })));
+            assert_eq!(next.match_found_sound, sound);
+            assert!(next.auto_accept.enabled);
+            assert_eq!(serde_json::to_value(sound).unwrap(), json!(raw));
+        }
+        assert!(
+            serde_json::from_value::<SettingsPatch>(json!({ "matchFoundSound": "x" })).is_err()
+        );
     }
 
     #[test]

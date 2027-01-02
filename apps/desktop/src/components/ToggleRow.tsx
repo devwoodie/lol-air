@@ -11,8 +11,6 @@ interface ToggleRowProps {
   /** 기능이 생기기 전까지는 비활성 */
   disabled?: boolean;
   onChange?: (checked: boolean) => void;
-  /** 스위치 왼쪽에 붙는 작은 버튼 등 */
-  extra?: ReactNode;
 }
 
 /** 이름 + 켜고 끄기 스위치 한 줄. 아직 없는 기능은 비활성(흐림)으로 둔다. */
@@ -24,7 +22,6 @@ export function ToggleRow({
   checked = false,
   disabled = false,
   onChange,
-  extra,
 }: ToggleRowProps) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
@@ -37,7 +34,6 @@ export function ToggleRow({
         {note && <div className="mt-0.5 text-[11px] text-air-muted">{note}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {extra}
         <button
           type="button"
           role="switch"
