@@ -96,7 +96,7 @@ Tauri 이벤트·명령
 | `GET /lol-champ-select/v1/current-champion`                                              | 확정 챔피언 id (확정 전 0). 지금은 mock 에만 있고 앱은 세션으로 판단                                                                                                                              |
 | `GET /lol-perks/v1/recommended-pages/champion/{id}/position/{pos}/map/{11\|12}`          | 추천 최대 3개. perks[].id + primaryPerkStyleId·secondaryPerkStyleId 또는 selectedPerkIds + primaryStyleId·subStyleId 두 모양을 다 받는다. 협곡 11, 칼바람 12. 포지션을 모르거나 칼바람이면 `none` |
 | `GET /lol-game-data/assets/v1/perks.json`·`perkstyles.json`·`champion-summary.json`      | 룬·스타일·챔피언 이름(클라이언트 언어)과 iconPath. 한 번 받아 둔다                                                                                                                                |
-| `GET /lol-perks/v1/pages`·`/inventory`                                                   | id·name·isEditable·isDeletable / ownedPageCount                                                                                                                                                   |
+| `GET /lol-perks/v1/pages`·`/inventory`                                                   | id·name·isEditable·isDeletable·current / ownedPageCount                                                                                                                                           |
 | `POST /lol-perks/v1/pages`, `PUT /lol-perks/v1/pages/{id}`                               | `{ name, primaryStyleId, subStyleId, selectedPerkIds(9), current: true }` (PUT 은 id 포함)                                                                                                        |
 | `PUT /lol-perks/v1/currentpage`                                                          | 본문은 페이지 id                                                                                                                                                                                  |
 | `GET /lol-patch/v1/game-version`                                                         | 클라이언트 버전 문자열("16.24.735.1234" 모양, 확인 필요) → 앞 두 자리                                                                                                                             |
@@ -129,8 +129,8 @@ Tauri 이벤트·명령
 1. 웹소켓 champ-select 세션에서 내 칸(localPlayerCellId)의 챔피언과 포지션을 읽는다. 확정 전에는 pick intent 를 보여 준다.
 2. 챔피언·포지션이 바뀔 때만 추천을 다시 받는다(최대 3개). 룬 이름·아이콘은 game-data 에서 한 번 받아 두고, iconPath 는 CommunityDragon 주소로 바꾼다
    (`/lol-game-data/assets/v1/` 뒤를 소문자로 → `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/...`, 실제 주소 200 확인함).
-3. 적용: 페이지 목록에서 "LOL.AIR " 로 시작하고 편집 가능한 우리 페이지가 있으면 그것만 PUT, 없으면 빈 칸이 있을 때만 POST, 그다음 현재 페이지로 지정.
-   **사용자 페이지는 고치거나 지우지 않는다.** 칸은 지울 수 있는(사용자가 만든) 페이지 수로 센다. 가득 차면 아무것도 보내지 않고 안내한다. 룬이 9개가 아니면 보내지 않는다.
+3. 적용: 페이지 목록에서 "LOL.AIR " 로 시작하고 편집 가능한 우리 페이지가 있으면 그것만 PUT, 없으면 빈 칸에 POST, 칸이 가득 찼으면 사용자 페이지 하나에 PUT, 그다음 현재 페이지로 지정.
+   **우리 페이지나 빈 칸이 있으면 사용자 페이지는 건드리지 않는다.** 칸은 지울 수 있는(사용자가 만든) 페이지 수로 센다. 가득 찼거나 클라이언트가 만들기를 거절하면(4xx) 지금 쓰는 페이지(기본 제공 페이지를 쓰는 중이면 마지막 사용자 페이지)에 이름까지 덮어쓴다. 그 뒤로는 그 페이지가 우리 페이지라 다른 사용자 페이지는 그대로다. 덮어쓸 페이지도 없으면 아무것도 보내지 않고 안내한다. 룬이 9개가 아니면 보내지 않는다.
 4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번을 적용한다(pick intent 로는 하지 않음). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
 5. 세션 Delete 또는 게임 단계가 ChampSelect 가 아니면 상태를 비운다.
 
