@@ -9,11 +9,12 @@ use tokio::sync::RwLock;
 
 use crate::game_mode::{GAMEFLOW_SESSION_PATH, GameMap, parse_game_map};
 use crate::lcu::client::LcuClient;
+use crate::lcu::error::LcuError;
 use crate::lcu::events::LcuEvent;
 use crate::lcu::watcher::LcuState;
-use crate::settings::model::FlashKey;
+use crate::settings::model::{FlashKey, Settings};
 use crate::settings::store::SettingsState;
-use crate::spells::{plan_spells, set_my_spells};
+use crate::spells::{SpellPair, plan_spells, set_my_spells};
 
 use super::apply::{RuneError, apply_page};
 use super::auto_apply::should_auto_apply;
@@ -21,6 +22,7 @@ use super::champ_select::{MyPick, parse_my_pick};
 use super::game_data::GameData;
 use super::pages::page_name;
 use super::recommended::{RecommendedPage, parse_recommended};
+use super::retry::{Attempt, Outcome, RETRY_DELAYS, retry};
 use super::styles::RuneStyleView;
 use super::view::{ChampSelectView, build_recommendations, build_spells_view, needs_refresh};
 
@@ -42,6 +44,59 @@ struct Inner {
     game_data: Option<Arc<GameData>>,
     /// 이번 챔피언 선택의 맵 (한 번 받아 둔다, 챔피언 선택이 끝나면 비움)
     map: Option<GameMap>,
+    /// 추천을 받을 때마다 늘어나는 번호. 늦게 끝난 재시도가 다른 챔피언의 추천을 덮지 않게 한다
+    fetch_id: u64,
+    /// 추천을 못 받아 다시 시도하는 중. 이동안 자동 적용을 미룬다
+    retrying: bool,
+}
+
+impl Inner {
+    /// 이 번호의 재시도가 아직 필요하면 지금 내 칸
+    fn retry_pick(&self, fetch_id: u64) -> Option<MyPick> {
+        (self.retrying && self.fetch_id == fetch_id)
+            .then(|| self.pick.clone())
+            .flatten()
+    }
+
+    /// 룬을 자동 적용할 차례면 적용했다고 표시하고 true. 실패해도 같은 챔피언에 다시 하지 않는다
+    fn claim_runes(&mut self, enabled: bool, pick: &MyPick) -> bool {
+        let claimed = !self.retrying
+            && should_auto_apply(
+                enabled,
+                pick.champion_id,
+                pick.locked,
+                self.runes_applied_for,
+            );
+        if claimed {
+            self.runes_applied_for = pick.champion_id;
+        }
+        claimed && !self.pages.is_empty()
+    }
+
+    /// 스펠을 맞출 차례면 맞췄다고 표시하고 바꿀 스펠
+    fn claim_spells(&mut self, settings: &Settings, pick: &MyPick) -> Option<SpellPair> {
+        // 지금 스펠을 모르면 다음 세션 이벤트에서 다시 본다
+        let current = pick.spells?;
+        let auto = settings.rune_auto_apply.enabled;
+        if auto && self.retrying {
+            return None;
+        }
+        let recommended = self
+            .pages
+            .get(AUTO_APPLY_INDEX)
+            .and_then(|page| page.spells)
+            .filter(|_| auto);
+        if !should_auto_apply(
+            recommended.is_some() || settings.flash_key != FlashKey::Keep,
+            pick.champion_id,
+            pick.locked,
+            self.spells_applied_for,
+        ) {
+            return None;
+        }
+        self.spells_applied_for = pick.champion_id;
+        plan_spells(current, recommended, settings.flash_key)
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -66,6 +121,60 @@ fn recommended_path(champion_id: i64, position: Option<&str>, map: GameMap) -> S
     )
 }
 
+async fn fetch_recommended(
+    client: &LcuClient,
+    pick: &MyPick,
+    map: GameMap,
+) -> Result<Vec<RecommendedPage>, LcuError> {
+    let Some(id) = pick.champion_id else {
+        return Ok(Vec::new());
+    };
+    let path = recommended_path(id, pick.position.as_deref(), map);
+    Ok(parse_recommended(&client.get_json(&path).await?))
+}
+
+/// 추천을 못 받았을 때 뒤에서 다시 받는다. 받으면 화면을 채우고 미뤄 둔 자동 적용을 한다
+async fn retry_recommended(app: AppHandle, fetch_id: u64) {
+    let state = app.state::<RunesState>();
+    let outcome = retry(&RETRY_DELAYS, || async {
+        let Some(pick) = state.inner.read().await.retry_pick(fetch_id) else {
+            return Attempt::Obsolete;
+        };
+        let Some(client) = app.state::<LcuState>().client().await else {
+            return Attempt::Failed;
+        };
+        let map = state.game_map(&client).await;
+        match fetch_recommended(&client, &pick, map).await {
+            Ok(pages) => Attempt::Done(pages),
+            Err(_) => Attempt::Failed,
+        }
+    })
+    .await;
+    let pages = match outcome {
+        Outcome::Done(pages) => pages,
+        Outcome::GaveUp => Vec::new(),
+        Outcome::Obsolete => return,
+    };
+    let Some(client) = app.state::<LcuState>().client().await else {
+        return;
+    };
+    let data = state.game_data(Some(&client)).await.unwrap_or_default();
+    let pick = {
+        let mut inner = state.inner.write().await;
+        // 받는 사이에 챔피언이 바뀌었으면 버린다
+        let Some(pick) = inner.retry_pick(fetch_id) else {
+            return;
+        };
+        inner.view.recommendations = build_recommendations(&pages, &data.perks, &data.styles);
+        inner.pages = pages;
+        inner.retrying = false;
+        pick
+    };
+    state.emit_view(&app).await;
+    state.auto_apply_runes(&app, &client, &pick).await;
+    state.auto_set_spells(&app, &client, &pick).await;
+}
+
 impl RunesState {
     pub async fn view(&self) -> ChampSelectView {
         self.inner.read().await.view.clone()
@@ -83,6 +192,8 @@ impl RunesState {
             let game_data = inner.game_data.take();
             *inner = Inner {
                 game_data,
+                // 번호는 이어 가야 지난 챔피언 선택의 재시도가 끼어들지 않는다
+                fetch_id: inner.fetch_id,
                 ..Inner::default()
             };
             was_active
@@ -142,16 +253,12 @@ impl RunesState {
             .spells
             .map(|pair| build_spells_view(pair, &data.spells));
 
+        let mut failed_fetch = None;
         if refresh {
             let map = self.game_map(client).await;
-            let pages = match pick.champion_id {
-                Some(id) => client
-                    .get_json(&recommended_path(id, pick.position.as_deref(), map))
-                    .await
-                    .map(|value| parse_recommended(&value))
-                    .unwrap_or_default(),
-                None => Vec::new(),
-            };
+            let fetched = fetch_recommended(client, &pick, map).await;
+            let failed = fetched.is_err();
+            let pages = fetched.unwrap_or_default();
             let recommendations = build_recommendations(&pages, &data.perks, &data.styles);
             let mut inner = self.inner.write().await;
             inner.view = ChampSelectView {
@@ -167,6 +274,9 @@ impl RunesState {
             };
             inner.pages = pages;
             inner.pick = Some(pick.clone());
+            inner.fetch_id += 1;
+            inner.retrying = failed;
+            failed_fetch = failed.then_some(inner.fetch_id);
         } else {
             let mut inner = self.inner.write().await;
             inner.view.locked = pick.locked;
@@ -176,6 +286,9 @@ impl RunesState {
         self.emit_view(app).await;
         self.auto_apply_runes(app, client, &pick).await;
         self.auto_set_spells(app, client, &pick).await;
+        if let Some(fetch_id) = failed_fetch {
+            tauri::async_runtime::spawn(retry_recommended(app.clone(), fetch_id));
+        }
     }
 
     /// 룬: 챔피언 확정 때 추천 1번, 챔피언마다 한 번
@@ -186,16 +299,7 @@ impl RunesState {
             .await
             .rune_auto_apply
             .enabled;
-        let (applied_for, has_recommendation) = {
-            let inner = self.inner.read().await;
-            (inner.runes_applied_for, !inner.pages.is_empty())
-        };
-        if !should_auto_apply(enabled, pick.champion_id, pick.locked, applied_for) {
-            return;
-        }
-        // 실패해도 같은 챔피언에 다시 자동 적용하지 않는다(사용자가 직접 고를 수 있다)
-        self.inner.write().await.runes_applied_for = pick.champion_id;
-        if has_recommendation {
+        if self.inner.write().await.claim_runes(enabled, pick) {
             let _ = self.apply(app, client, AUTO_APPLY_INDEX).await;
         }
     }
@@ -203,30 +307,9 @@ impl RunesState {
     /// 스펠: 챔피언 확정 때 추천 1번의 스펠로 바꾸고(자동 적용이 켜져 있을 때) 점멸을 설정한 칸에 둔다.
     /// 챔피언마다 한 번이라 그 뒤에 직접 바꾼 스펠은 건드리지 않는다.
     async fn auto_set_spells(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
-        // 지금 스펠을 모르면 다음 세션 이벤트에서 다시 본다
-        let Some(current) = pick.spells else {
-            return;
-        };
         let settings = app.state::<SettingsState>().get().await;
-        let (applied_for, recommended) = {
-            let inner = self.inner.read().await;
-            let recommended = inner
-                .pages
-                .get(AUTO_APPLY_INDEX)
-                .and_then(|page| page.spells)
-                .filter(|_| settings.rune_auto_apply.enabled);
-            (inner.spells_applied_for, recommended)
-        };
-        if !should_auto_apply(
-            recommended.is_some() || settings.flash_key != FlashKey::Keep,
-            pick.champion_id,
-            pick.locked,
-            applied_for,
-        ) {
-            return;
-        }
-        self.inner.write().await.spells_applied_for = pick.champion_id;
-        if let Some(planned) = plan_spells(current, recommended, settings.flash_key) {
+        let planned = self.inner.write().await.claim_spells(&settings, pick);
+        if let Some(planned) = planned {
             // 바뀐 스펠은 세션 Update 이벤트로 다시 들어와 화면에 반영된다
             let _ = set_my_spells(client, planned).await;
         }
@@ -304,6 +387,82 @@ pub async fn handle_gameflow_phase(app: &AppHandle, phase: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::model::RuneAutoApply;
+
+    fn ahri() -> MyPick {
+        MyPick {
+            champion_id: Some(103),
+            locked: true,
+            position: None,
+            spells: Some((14, 4)),
+        }
+    }
+
+    fn page() -> RecommendedPage {
+        RecommendedPage {
+            primary_style_id: 8100,
+            sub_style_id: 8200,
+            perk_ids: vec![8112],
+            spells: Some((4, 12)),
+        }
+    }
+
+    fn settings(flash_key: FlashKey) -> Settings {
+        Settings {
+            rune_auto_apply: RuneAutoApply { enabled: true },
+            flash_key,
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn 다시_받는_동안은_자동_적용을_미루고_받으면_한_번() {
+        let pick = ahri();
+        let settings = settings(FlashKey::D);
+        let mut inner = Inner {
+            pick: Some(pick.clone()),
+            fetch_id: 1,
+            retrying: true,
+            ..Inner::default()
+        };
+        assert!(!inner.claim_runes(true, &pick));
+        assert_eq!(inner.claim_spells(&settings, &pick), None);
+
+        inner.pages = vec![page()];
+        inner.retrying = false;
+        assert!(inner.claim_runes(true, &pick));
+        assert_eq!(inner.claim_spells(&settings, &pick), Some((4, 12)));
+        assert!(!inner.claim_runes(true, &pick));
+        assert_eq!(inner.claim_spells(&settings, &pick), None);
+    }
+
+    #[test]
+    fn 끝까지_못_받아도_점멸_위치는_맞춘다() {
+        let pick = ahri();
+        let mut inner = Inner {
+            pick: Some(pick.clone()),
+            ..Inner::default()
+        };
+        assert!(!inner.claim_runes(true, &pick));
+        assert_eq!(
+            inner.claim_spells(&settings(FlashKey::D), &pick),
+            Some((4, 14))
+        );
+    }
+
+    #[test]
+    fn 챔피언이_바뀌거나_선택이_끝나면_재시도를_버린다() {
+        let mut inner = Inner {
+            pick: Some(ahri()),
+            fetch_id: 3,
+            retrying: true,
+            ..Inner::default()
+        };
+        assert_eq!(inner.retry_pick(3), Some(ahri()));
+        assert_eq!(inner.retry_pick(2), None);
+        inner.retrying = false;
+        assert_eq!(inner.retry_pick(3), None);
+    }
 
     #[test]
     fn 추천_룬_주소는_맵에_맞게_칼바람은_포지션_없음() {

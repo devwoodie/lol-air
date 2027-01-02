@@ -7,6 +7,7 @@ pub mod champ_select;
 pub mod game_data;
 pub mod pages;
 pub mod recommended;
+pub mod retry;
 pub mod state;
 pub mod styles;
 pub mod view;
