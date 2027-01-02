@@ -44,7 +44,7 @@ export function SettingsPage() {
           <MatchSettingsRows detailed />
           <RuneAutoApplyRow detailed />
           <FlashKeyRow />
-          <LpChangeNotifyRow />
+          <LpChangeNotifyRow detailed />
         </SettingsSection>
         <SettingsSection title="일반">
           <AutostartRow />

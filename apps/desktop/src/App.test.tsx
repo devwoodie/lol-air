@@ -789,6 +789,19 @@ describe("매칭 설정", () => {
     );
   });
 
+  it("LP 변화 알림도 홈에서 끄고, 큐를 돌리는 중에도 바꿀 수 있다", async () => {
+    const quick = await quickSettings();
+    expect(within(quick).getAllByRole("switch")).toHaveLength(4);
+    act(() => emitSettingsLock(true));
+    expect(await within(quick).findByText(LOCK_NOTICE)).toBeInTheDocument();
+    const lp = within(quick).getByRole("switch", { name: "LP 변화 알림" });
+    expect(lp).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(lp);
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith({ lpChangeNotify: { enabled: false } }),
+    );
+  });
+
   const LOCKED_SWITCHES = ["자동 수락", "게임 잡힘 알림", "룬/스펠 자동 적용"];
   const LOCK_NOTICE = "게임이 시작되면 바꿀 수 있어요";
 

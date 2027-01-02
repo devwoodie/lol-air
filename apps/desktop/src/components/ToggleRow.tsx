@@ -7,6 +7,8 @@ interface ToggleRowProps {
   description?: string;
   /** 설명 바로 아랫줄에 붙는 상태 안내 (못 바꾸는 까닭, 오류) */
   note?: ReactNode;
+  /** 홈처럼 좁은 칸: 위아래 여백을 줄인다 */
+  compact?: boolean;
   checked?: boolean;
   /** 기능이 생기기 전까지는 비활성 */
   disabled?: boolean;
@@ -19,12 +21,13 @@ export function ToggleRow({
   hint,
   description,
   note,
+  compact = false,
   checked = false,
   disabled = false,
   onChange,
 }: ToggleRowProps) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2">
+    <div className={`flex items-center justify-between gap-3 ${compact ? "py-1.5" : "py-2"}`}>
       <div className="min-w-0">
         <p className="text-xs text-air-text">
           {label}

@@ -15,6 +15,7 @@ export function RuneAutoApplyRow({ detailed = false }: { detailed?: boolean }) {
           ? "챔피언을 확정하면 추천 1번의 룬과 스펠을 적용해요. 룬 페이지 칸이 가득 찼으면 지금 쓰는 페이지에 덮어써요"
           : undefined
       }
+      compact={!detailed}
       checked={settings?.runeAutoApply.enabled ?? false}
       disabled={!settings || locked}
       onChange={(enabled) => update({ runeAutoApply: { enabled } })}

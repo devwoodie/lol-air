@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react";
 import { useId } from "react";
+import { LpChangeNotifyRow } from "../settings/LpChangeNotifyRow";
 import { MatchSettingsRows } from "../settings/MatchSettingsRows";
 import { RuneAutoApplyRow } from "../settings/RuneAutoApplyRow";
 import { SettingsLockNotice } from "../settings/SettingsLockNotice";
@@ -16,9 +17,11 @@ export function QuickSettingsCard() {
         </h2>
         <SettingsLockNotice />
       </div>
-      <div className="mt-1 flex flex-col">
+      {/* 왼쪽 내 정보와 높이를 맞춰 남는 자리는 줄 사이에 고르게 나눈다 */}
+      <div className="mt-1 flex flex-1 flex-col justify-between">
         <MatchSettingsRows />
         <RuneAutoApplyRow />
+        <LpChangeNotifyRow />
       </div>
     </section>
   );
