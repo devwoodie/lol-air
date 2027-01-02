@@ -14,6 +14,15 @@ GitHub Actions + [tauri-action](https://github.com/tauri-apps/tauri-action) (`.g
 
 Windows 설치 파일은 Windows 머신에서 빌드해야 해서 Actions 를 쓴다. 공개 레포라 무료. 묶음 종류는 플랫폼별 설정 파일로 나눈다: `tauri.macos.conf.json`(app·dmg, 애드혹 서명 `signingIdentity: "-"`), `tauri.windows.conf.json`(nsis, msi 는 뺌 — 업데이트는 NSIS 기준).
 
+### Windows 설치 창
+
+`tauri.windows.conf.json` 의 `bundle.windows.nsis` 와 `apps/desktop/src-tauri/installer/` 로 꾸민다. 창 틀·버튼·진행 막대는 Windows 기본 모양이다.
+
+- 그림: `sidebar.bmp`(처음·끝 화면 왼쪽, 164x314), `header.bmp`(나머지 화면 위쪽, 150x57). `pnpm logo` 가 만든다(`scripts/installer-art.mjs`).
+- 문구: `Korean.nsh`. Tauri 의 한국어 문구를 통째로 대신하고, NSIS 에 들어 있는 `MUI_` 문구도 다시 정의한다. Tauri CLI 를 올릴 때 새 문구가 생겼는지 본다(빠진 이름은 빈칸이 된다). `pnpm test:scripts` 가 2.13.1 기준 이름과 말투를 확인한다.
+- `hooks.nsh`: 폴더 화면의 긴 기본 설명을 비운다. Tauri 가 이 파일에는 BOM 을 붙이지 않아 한글을 쓰면 깨진다. ASCII 로만 쓴다.
+- 실제 Windows 빌드와 화면은 **확인 필요**.
+
 ## 출시 절차 (release-please)
 
 1. 평소처럼 커밋·푸시한다. 커밋 메시지 앞머리가 변경 내역을 정한다: `feat:` → "새 기능", `fix:` → "고친 것", `perf:` → "빨라진 것". 그 밖(`chore`·`ci`·`docs`·`test`·`refactor`·`style`·`build`)은 노트에 나오지 않는다. `feat` 는 다음 버전의 가운데 자리(0.1.0 → 0.2.0), `fix`·`perf` 는 끝자리(0.1.0 → 0.1.1)를 올린다.

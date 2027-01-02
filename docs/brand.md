@@ -42,6 +42,8 @@
 | `packages/shared/brand/lockup-light.svg`  | 같은 로크업, 밝은 바탕용 단색(`#1c1c21`) — README 밝은 테마 |
 | `packages/shared/src/brand.generated.ts`  | 앱 `Logo` 컴포넌트가 쓰는 path                              |
 
+Windows 설치 창 그림(`apps/desktop/src-tauri/installer/*.bmp`)도 여기서 만든다. 앱과 같은 바탕·오로라 위에 아이콘과 글자 로고를 얹는다.
+
 재생성: `pnpm logo` (`scripts/build-logo.mjs`). 폰트는 node_modules 의 `@fontsource/exo-2`·`pretendard`(둘 다 OFL)에서 읽고 레포에는 넣지 않는다.
 
 ## 화면 글꼴
