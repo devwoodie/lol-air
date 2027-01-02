@@ -8,7 +8,11 @@ export function RuneAutoApplyRow({ detailed = false }: { detailed?: boolean }) {
   return (
     <ToggleRow
       label="룬 자동 적용"
-      description={detailed ? "챔피언을 확정하면 추천 1번을 LOL.AIR 페이지에 적용해요" : undefined}
+      description={
+        detailed
+          ? "챔피언을 확정하면 추천 1번을 LOL.AIR 페이지에 적용해요. 룬 페이지 칸이 가득 찼으면 지금 쓰는 페이지에 덮어써요"
+          : undefined
+      }
       checked={settings?.runeAutoApply.enabled ?? false}
       disabled={!settings}
       onChange={(enabled) => update({ runeAutoApply: { enabled } })}

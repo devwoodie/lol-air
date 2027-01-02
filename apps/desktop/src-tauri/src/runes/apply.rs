@@ -1,4 +1,5 @@
-//! 우리 룬 페이지("LOL.AIR 챔피언")에 추천 룬을 쓴다. 사용자 페이지는 건드리지 않는다.
+//! 우리 룬 페이지("LOL.AIR 챔피언")에 추천 룬을 쓴다.
+//! 칸이 가득 차 새로 만들 수 없을 때만 사용자 페이지 하나에 덮어쓴다.
 //! 엔드포인트·본문 모양은 실제 클라이언트로 확인 필요.
 
 use crate::error_body::{ErrorKind, serialize_as_error_body};
@@ -9,7 +10,7 @@ use thiserror::Error;
 use crate::lcu::client::LcuClient;
 use crate::lcu::error::LcuError;
 
-use super::pages::{PageAction, decide, parse_owned_page_count, parse_pages};
+use super::pages::{PageAction, decide, overwrite_target, parse_owned_page_count, parse_pages};
 use super::recommended::RecommendedPage;
 
 pub const PAGES_PATH: &str = "/lol-perks/v1/pages";
@@ -18,9 +19,7 @@ pub const CURRENT_PAGE_PATH: &str = "/lol-perks/v1/currentpage";
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum RuneError {
-    #[error(
-        "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요."
-    )]
+    #[error("룬 페이지 칸이 가득 찼는데 덮어쓸 수 있는 페이지가 없어요.")]
     PagesFull,
     #[error("적용할 수 없는 룬이에요")]
     InvalidPerks,
@@ -63,7 +62,34 @@ fn page_body(name: &str, page: &RecommendedPage, id: Option<i64>) -> Value {
     body
 }
 
-/// 우리 페이지를 고치거나 만들고 현재 페이지로 지정한다. 돌려주는 값은 페이지 id.
+async fn create_page(
+    client: &LcuClient,
+    name: &str,
+    page: &RecommendedPage,
+) -> Result<i64, LcuError> {
+    let created = client
+        .send_json(Method::POST, PAGES_PATH, &page_body(name, page, None))
+        .await?;
+    created
+        .get("id")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| LcuError::Parse("만든 페이지 id 가 없어요".into()))
+}
+
+async fn write_page(
+    client: &LcuClient,
+    id: i64,
+    name: &str,
+    page: &RecommendedPage,
+) -> Result<i64, LcuError> {
+    let path = format!("{PAGES_PATH}/{id}");
+    client
+        .send_json(Method::PUT, &path, &page_body(name, page, Some(id)))
+        .await?;
+    Ok(id)
+}
+
+/// 우리 페이지를 고치거나 만들고(칸이 가득 찼으면 사용자 페이지에 덮어쓰고) 현재 페이지로 지정한다. 돌려주는 값은 페이지 id.
 pub async fn apply_page(
     client: &LcuClient,
     name: &str,
@@ -77,22 +103,15 @@ pub async fn apply_page(
 
     let page_id = match decide(&pages, owned) {
         PageAction::Full => return Err(RuneError::PagesFull),
-        PageAction::Update(id) => {
-            let path = format!("{PAGES_PATH}/{id}");
-            client
-                .send_json(Method::PUT, &path, &page_body(name, page, Some(id)))
-                .await?;
-            id
-        }
-        PageAction::Create => {
-            let created = client
-                .send_json(Method::POST, PAGES_PATH, &page_body(name, page, None))
-                .await?;
-            created
-                .get("id")
-                .and_then(Value::as_i64)
-                .ok_or_else(|| RuneError::Lcu("만든 페이지 id 를 받지 못했어요".into()))?
-        }
+        PageAction::Update(id) => write_page(client, id, name, page).await?,
+        PageAction::Create => match create_page(client, name, page).await {
+            // 셈과 달리 클라이언트가 거절하면(칸이 가득 참) 사용자 페이지에 덮어쓴다
+            Err(LcuError::Status(400..=499)) => {
+                let id = overwrite_target(&pages).ok_or(RuneError::PagesFull)?;
+                write_page(client, id, name, page).await?
+            }
+            created => created?,
+        },
     };
     client
         .send_json(Method::PUT, CURRENT_PAGE_PATH, &json!(page_id))
@@ -225,12 +244,75 @@ mod tests {
         );
     }
 
+    /// 사용자 페이지 1 에 우리 이름·룬을 쓰고 현재 페이지로 지정하는 요청을 한 번씩 기다린다
+    async fn expect_overwrite_page_1(server: &MockServer) {
+        Mock::given(method("PUT"))
+            .and(path("/lol-perks/v1/pages/1"))
+            .and(body_partial_json(json!({
+                "id": 1, "name": "LOL.AIR 아리", "primaryStyleId": 8100, "subStyleId": 8200,
+                "selectedPerkIds": [8112, 8126, 8138, 8135, 8226, 8210, 5008, 5008, 5001]
+            })))
+            .respond_with(ResponseTemplate::new(201))
+            .expect(1)
+            .mount(server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path(CURRENT_PAGE_PATH))
+            .and(body_partial_json(json!(1)))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(server)
+            .await;
+        Mock::given(method("DELETE"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(server)
+            .await;
+    }
+
     #[tokio::test]
-    async fn 칸이_가득_차면_아무것도_보내지_않는다() {
+    async fn 칸이_가득_차면_사용자_페이지_하나에_덮어쓴다() {
         let (server, client) = fake_lcu(user_pages(), 1).await;
+        expect_overwrite_page_1(&server).await;
         Mock::given(method("POST"))
             .respond_with(ResponseTemplate::new(200))
             .expect(0)
+            .mount(&server)
+            .await;
+
+        assert_eq!(
+            apply_page(&client, "LOL.AIR 아리", &ari_page())
+                .await
+                .unwrap(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn 빈_칸이_있는_줄_알았는데_만들기를_거절하면_덮어쓴다() {
+        let (server, client) = fake_lcu(user_pages(), 5).await;
+        expect_overwrite_page_1(&server).await;
+        Mock::given(method("POST"))
+            .and(path(PAGES_PATH))
+            .respond_with(ResponseTemplate::new(400))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        assert_eq!(
+            apply_page(&client, "LOL.AIR 아리", &ari_page())
+                .await
+                .unwrap(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn 만들기가_서버_오류면_사용자_페이지를_건드리지_않는다() {
+        let (server, client) = fake_lcu(user_pages(), 5).await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(1)
             .mount(&server)
             .await;
         Mock::given(method("PUT"))
@@ -238,11 +320,26 @@ mod tests {
             .expect(0)
             .mount(&server)
             .await;
-        Mock::given(method("DELETE"))
-            .respond_with(ResponseTemplate::new(200))
-            .expect(0)
-            .mount(&server)
-            .await;
+
+        assert!(matches!(
+            apply_page(&client, "LOL.AIR 아리", &ari_page()).await,
+            Err(RuneError::Lcu(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn 덮어쓸_페이지도_없으면_아무것도_보내지_않는다() {
+        let pages = json!([
+            { "id": 50, "name": "기본 페이지", "isEditable": false, "isDeletable": false }
+        ]);
+        let (server, client) = fake_lcu(pages, 0).await;
+        for verb in ["POST", "PUT", "DELETE"] {
+            Mock::given(method(verb))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(0)
+                .mount(&server)
+                .await;
+        }
 
         assert!(matches!(
             apply_page(&client, "LOL.AIR 아리", &ari_page()).await,
@@ -270,7 +367,7 @@ mod tests {
     fn 오류_문구() {
         assert_eq!(
             RuneError::PagesFull.to_string(),
-            "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요."
+            "룬 페이지 칸이 가득 찼는데 덮어쓸 수 있는 페이지가 없어요."
         );
     }
 
@@ -298,7 +395,7 @@ mod tests {
             serde_json::to_value(RuneError::PagesFull).unwrap(),
             json!({
                 "kind": "pagesFull",
-                "message": "룬 페이지 칸이 가득 찼어요. 클라이언트에서 페이지 하나를 지우면 LOL.AIR가 쓸 수 있어요."
+                "message": "룬 페이지 칸이 가득 찼는데 덮어쓸 수 있는 페이지가 없어요."
             })
         );
         assert_eq!(
