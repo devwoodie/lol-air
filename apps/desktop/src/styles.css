@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  /* 바탕: 보랏빛 도는 어두운 회색 */
-  --color-air-bg: #1c1c21;
-  --color-air-side: #17171b; /* 타이틀 바·왼쪽 메뉴 */
+  /* 바탕: 거의 검은 창 바탕(위에 air-aurora 빛) → 그 위에 뜬 본문 패널 → 카드 */
+  --color-air-bg: #111116;
+  --color-air-panel: #18181d; /* 본문 패널 (반투명으로 써서 빛이 비친다) */
   --color-air-surface: #26262e; /* 카드 */
   --color-air-surface-2: #31313b; /* 카드 안 칸 */
 
@@ -21,6 +21,11 @@
   --color-air-win-bg: #28344e;
   --color-air-loss: #e8576c;
   --color-air-loss-bg: #4a2d35;
+
+  /* 창 바탕 오로라: 오른쪽 위 글래시어, 왼쪽 아래 푸른빛. 반투명한 본문 패널에도 비친다 */
+  --background-image-air-aurora:
+    radial-gradient(60% 65% at 92% 0%, rgb(180 236 247 / 0.22), transparent 70%),
+    radial-gradient(50% 60% at 0% 100%, rgb(124 156 245 / 0.18), transparent 70%);
 
   /* 숫자 강조: 로고와 같은 Exo 2 (라틴 700 만 불러온다, main.tsx) */
   --font-logo: "Exo 2", "Pretendard Variable", sans-serif;

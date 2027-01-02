@@ -105,14 +105,14 @@ function ChampionNavButton({ item }: { item: NavItem }) {
   );
 }
 
-/** 왼쪽 메뉴. 배경은 타이틀 바와 같은 air-side 라 이어져 보인다. 연결이 필요한 메뉴는 연결 전엔 숨긴다. */
+/** 왼쪽 메뉴. 배경은 타이틀 바처럼 비워 두어 창 바탕(오로라)이 이어져 보인다. 연결이 필요한 메뉴는 연결 전엔 숨긴다. */
 export function SideNav() {
   const connected = useConnectionStore((state) => state.status === "connected");
   const items = MAIN_NAV.filter((item) => connected || !item.requiresConnection);
   return (
     <nav
       aria-label="주요 메뉴"
-      className="flex w-[52px] shrink-0 flex-col items-center justify-between bg-air-side py-2"
+      className="flex w-[52px] shrink-0 flex-col items-center justify-between py-2"
     >
       <ul className="flex flex-col gap-1.5">
         {items.map((item) =>

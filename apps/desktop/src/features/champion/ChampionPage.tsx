@@ -49,7 +49,7 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
   const status = statusLabel(ended, phase);
 
   return (
-    <div className="flex h-full flex-col gap-3 px-5 pt-4 pb-4">
+    <div className="flex h-full flex-col gap-3 px-4 py-3">
       <section aria-label="선택 챔피언" className="flex shrink-0 items-center gap-2.5">
         <RemoteImage
           src={details?.iconUrl ?? championIconUrl(championId)}

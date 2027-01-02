@@ -14,7 +14,7 @@ export function HomePage() {
 
   if (!connected) {
     return (
-      <div className="flex h-full items-center justify-center p-5">
+      <div className="flex h-full items-center justify-center p-4">
         <WaitingScreen />
       </div>
     );

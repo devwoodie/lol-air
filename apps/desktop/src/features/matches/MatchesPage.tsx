@@ -30,7 +30,7 @@ export function MatchesPage() {
   const [expanded, setExpanded] = useState<number | null>(initial);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-5">
+    <div className="flex h-full flex-col gap-3 p-4">
       <h1 className="flex items-center gap-1.5 text-sm font-semibold text-air-text">
         <History className="size-3.5 text-air-accent" strokeWidth={2} aria-hidden />
         전적

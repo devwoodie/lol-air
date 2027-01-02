@@ -46,12 +46,13 @@ function App() {
   const CurrentPage = PAGES[page];
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-air-bg bg-air-aurora">
       <TitleBar />
       <div className="flex min-h-0 flex-1">
         <SideNav />
-        <div className="relative flex min-w-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto bg-air-bg">
+        {/* 오로라 바탕 위에 떠 있는 본문 패널. 오른쪽·아래 8px 은 바탕이 보인다 */}
+        <div className="relative mr-2 mb-2 flex min-w-0 flex-1 overflow-hidden rounded-xl bg-air-panel/65 ring-1 ring-white/[0.07] ring-inset">
+          <main className="min-w-0 flex-1 overflow-y-auto">
             <CurrentPage />
           </main>
           <UpdateNotice />

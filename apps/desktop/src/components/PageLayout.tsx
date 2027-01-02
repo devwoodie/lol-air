@@ -12,7 +12,7 @@ interface PageLayoutProps {
   children: ReactNode;
 }
 
-/** 본문 화면 틀: 맨 위 작은 제목 + 내용. 여백 20px. */
+/** 본문 화면 틀: 맨 위 작은 제목 + 내용. 여백 16px. */
 export function PageLayout({
   title,
   width = "full",
@@ -28,7 +28,7 @@ export function PageLayout({
     </h1>
   );
   return (
-    <div className="flex min-h-full flex-col p-5">
+    <div className="flex min-h-full flex-col p-4">
       <div className={`flex flex-1 flex-col gap-4 ${column}`}>
         {actions ? (
           <div className="flex items-center justify-between gap-2">

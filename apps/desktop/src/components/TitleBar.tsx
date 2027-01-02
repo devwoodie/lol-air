@@ -23,7 +23,7 @@ export function TitleBar({ platform = detectPlatform() }: { platform?: Platform 
   return (
     <header
       onMouseDown={handleMouseDown}
-      className={`relative flex h-[28px] shrink-0 items-center justify-end bg-air-side ${isMac ? MAC_TRAFFIC_LIGHT_INSET : ""}`}
+      className={`relative flex h-[28px] shrink-0 items-center justify-end ${isMac ? MAC_TRAFFIC_LIGHT_INSET : ""}`}
     >
       <Logo className="pointer-events-none absolute left-1/2 -translate-x-1/2" />
       {!isMac && <WindowControls />}
