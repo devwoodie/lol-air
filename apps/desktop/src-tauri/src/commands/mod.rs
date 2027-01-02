@@ -28,6 +28,7 @@ use crate::runes::view::ChampSelectView;
 use crate::search::api::{SearchApi, SearchError};
 use crate::search::names::CDRAGON_KO_KR;
 use crate::search::state::{SearchState, match_detail, match_page};
+use crate::settings::lock::SettingsLock;
 use crate::settings::model::{Settings, SettingsError, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 use crate::updater::{self, UpdateError, UpdateState, UpdateView};
@@ -53,6 +54,12 @@ pub async fn get_ranked_stats(state: State<'_, LcuState>) -> Result<RankedStats,
 #[tauri::command]
 pub async fn get_settings(state: State<'_, SettingsState>) -> Result<Settings, SettingsError> {
     Ok(state.get().await)
+}
+
+/// 큐를 돌리는 중이라 자동 수락·알림·룬/스펠 자동 적용을 못 바꾸는지. 바뀌면 settings://lock
+#[tauri::command]
+pub fn get_settings_lock(lock: State<'_, SettingsLock>) -> bool {
+    lock.is_locked()
 }
 
 /// 부분 갱신. 바뀌면 settings://changed 로 모든 화면에 알린다.

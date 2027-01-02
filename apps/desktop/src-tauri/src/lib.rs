@@ -63,6 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(LcuState::default())
         .manage(RunesState::default())
+        .manage(settings::lock::SettingsLock::default())
         .manage(ChampionState::default())
         .manage(MatchesState::default())
         .manage(matchmaking::search::QueueSearchState::default())
@@ -99,6 +100,7 @@ pub fn run() {
             commands::get_ranked_stats,
             commands::get_settings,
             commands::update_settings,
+            commands::get_settings_lock,
             commands::get_champ_select,
             commands::apply_rune_page,
             commands::get_rune_styles,

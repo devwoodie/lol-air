@@ -3,12 +3,15 @@ import { Volume2 } from "lucide-react";
 import { ToggleRow } from "../../components/ToggleRow";
 import { playChime } from "../../lib/chime";
 import { useSettings, useUpdateSettings } from "./useSettings";
+import { useSettingsLocked } from "./useSettingsLock";
 
 /** 자동 수락(3초 고정) · 게임 잡힘 알림. 홈 빠른 설정과 설정 화면이 같이 쓴다. */
 export function MatchSettingsRows({ detailed = false }: { detailed?: boolean }) {
   const { data: settings } = useSettings();
   const { mutate: update } = useUpdateSettings();
-  const loading = !settings;
+  // 불러오기 전이나 큐를 돌리는 동안에는 못 바꾼다
+  const locked = useSettingsLocked();
+  const disabled = !settings || locked;
 
   return (
     <>
@@ -21,7 +24,7 @@ export function MatchSettingsRows({ detailed = false }: { detailed?: boolean }) 
             : undefined
         }
         checked={settings?.autoAccept.enabled ?? false}
-        disabled={loading}
+        disabled={disabled}
         onChange={(enabled) => update({ autoAccept: { enabled } })}
       />
       <ToggleRow
@@ -40,7 +43,7 @@ export function MatchSettingsRows({ detailed = false }: { detailed?: boolean }) 
           )
         }
         checked={settings?.matchFoundNotify.enabled ?? false}
-        disabled={loading}
+        disabled={disabled}
         onChange={(enabled) => update({ matchFoundNotify: { enabled } })}
       />
     </>

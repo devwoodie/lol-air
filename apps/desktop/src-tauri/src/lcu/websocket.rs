@@ -7,7 +7,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::header::AUTHORIZATION;
 use tokio_tungstenite::{Connector, connect_async_tls_with_config};
 
-use super::client::basic_auth_value;
+use super::client::{LcuClient, basic_auth_value};
 use super::credentials::Credentials;
 use super::events::{
     CHAMP_SELECT_SESSION_URI, GAMEFLOW_PHASE_URI, MATCH_HISTORY_URI_PREFIX, QUEUE_SEARCH_URI,
@@ -39,9 +39,14 @@ pub async fn forward_events(app: AppHandle, credentials: Credentials) -> Result<
     let (mut sink, mut source) = stream.split();
     sink.send(Message::text(SUBSCRIBE_MESSAGE)).await?;
 
+    // 구독한 뒤에 읽어야 그 사이 바뀐 단계를 놓치지 않는다
+    if let Ok(client) = LcuClient::connect(&credentials) {
+        crate::settings::lock::load_current_phase(&app, &client).await;
+    }
     let mut matchmaking = MatchmakingHandler::default();
     let result = pump(&app, &mut source, &mut matchmaking).await;
-    // 연결이 끊기면 매칭 대기 표시를 지운다
+    // 연결이 끊기면 매칭 대기 표시를 지우고 설정 잠금을 푼다
+    crate::settings::lock::unlock(&app).await;
     crate::matchmaking::search::clear_search(&app).await;
     result
 }
@@ -71,6 +76,7 @@ where
             // 챔피언 선택은 champselect://changed 로 정리해서 보낸다
             CHAMP_SELECT_SESSION_URI => handle_session_event(&app, &event).await,
             GAMEFLOW_PHASE_URI => {
+                crate::settings::lock::handle_gameflow_phase(&app, &event.data).await;
                 handle_gameflow_phase(&app, &event.data).await;
                 handle_matches_phase(&app, &event.data).await;
                 crate::lp::tracker::handle_gameflow_phase(&app, &event.data).await;

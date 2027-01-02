@@ -17,6 +17,7 @@ import {
   onLcuStatus,
   onReadyCheck,
   onSettingsChanged,
+  onSettingsLock,
   runesApi,
   settingsApi,
 } from "./lib/tauri";
@@ -46,7 +47,8 @@ vi.mock("./lib/tauri", () => ({
     install: vi.fn(),
   },
   onUpdateChanged: vi.fn(() => () => {}),
-  settingsApi: { get: vi.fn(), update: vi.fn() },
+  settingsApi: { get: vi.fn(), update: vi.fn(), locked: vi.fn(async () => false) },
+  onSettingsLock: vi.fn(),
   onSettingsChanged: vi.fn(),
   onReadyCheck: vi.fn(),
   gameVersion: vi.fn(),
@@ -242,6 +244,7 @@ let emitStatus: (payload: unknown) => void = () => {};
 let eventHandlers: ((payload: unknown) => void)[] = [];
 const emitEvent = (payload: unknown) => eventHandlers.forEach((handler) => handler(payload));
 let emitSettings: (payload: unknown) => void = () => {};
+let emitSettingsLock: (payload: unknown) => void = () => {};
 let emitChampSelect: (payload: unknown) => void = () => {};
 let emitReadyCheck: (payload: unknown) => void = () => {};
 
@@ -279,6 +282,11 @@ beforeEach(() => {
   });
   vi.mocked(onSettingsChanged).mockImplementation((handler) => {
     emitSettings = handler;
+    return () => {};
+  });
+  vi.mocked(settingsApi.locked).mockResolvedValue(false);
+  vi.mocked(onSettingsLock).mockImplementation((handler) => {
+    emitSettingsLock = handler;
     return () => {};
   });
   vi.mocked(lcu.status).mockResolvedValue("waiting");
@@ -765,6 +773,42 @@ describe("매칭 설정", () => {
     await waitFor(() =>
       expect(settingsApi.update).toHaveBeenCalledWith({ matchFoundNotify: { enabled: false } }),
     );
+  });
+
+  const LOCKED_SWITCHES = ["자동 수락", "게임 잡힘 알림", "룬/스펠 자동 적용"];
+  const LOCK_NOTICE = "게임이 시작되면 바꿀 수 있어요";
+
+  it("큐를 돌리기 시작하면 세 스위치가 잠기고, 게임이 시작되면 풀린다", async () => {
+    const quick = await quickSettings();
+    expect(within(quick).queryByText(LOCK_NOTICE)).not.toBeInTheDocument();
+
+    act(() => emitSettingsLock(true));
+    expect(await within(quick).findByText(LOCK_NOTICE)).toBeInTheDocument();
+    for (const name of LOCKED_SWITCHES) {
+      expect(within(quick).getByRole("switch", { name })).toBeDisabled();
+    }
+    fireEvent.click(within(quick).getByRole("switch", { name: "자동 수락" }));
+    expect(settingsApi.update).not.toHaveBeenCalled();
+
+    act(() => emitSettingsLock(false));
+    await waitFor(() =>
+      expect(within(quick).getByRole("switch", { name: "자동 수락" })).toBeEnabled(),
+    );
+    expect(within(quick).queryByText(LOCK_NOTICE)).not.toBeInTheDocument();
+  });
+
+  it("큐를 돌리는 중에 앱을 켜도 설정 화면에서 잠겨 있고, 다른 설정은 바꿀 수 있다", async () => {
+    vi.mocked(settingsApi.locked).mockResolvedValue(true);
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    const features = screen.getByRole("region", { name: "기능" });
+    expect(await within(features).findByText(LOCK_NOTICE)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(features).getByRole("switch", { name: "LP 변화 알림" })).toBeEnabled(),
+    );
+    for (const name of LOCKED_SWITCHES) {
+      expect(within(features).getByRole("switch", { name })).toBeDisabled();
+    }
   });
 
   it("settings://changed 가 오면 화면이 따라 바뀐다", async () => {

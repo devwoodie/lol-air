@@ -77,6 +77,10 @@ impl LcuState {
 
         if next != current {
             let _ = app.emit(STATUS_EVENT, next);
+            // 이벤트 작업이 중간에 멈춰도 설정이 잠긴 채 남지 않게
+            if next != ConnectionStatus::Connected {
+                crate::settings::lock::unlock(app).await;
+            }
             // 트레이 메뉴 첫 줄·툴팁
             tauri::async_runtime::spawn(crate::tray::refresh(app.clone()));
         }

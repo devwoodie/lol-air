@@ -17,6 +17,7 @@ export const lcu = {
 };
 
 export const SETTINGS_CHANGED_EVENT = "settings://changed";
+export const SETTINGS_LOCK_EVENT = "settings://lock";
 export const READY_CHECK_EVENT = "matchmaking://ready-check";
 
 export const CHAMP_SELECT_CHANGED_EVENT = "champselect://changed";
@@ -103,6 +104,8 @@ export const legalApi = {
 };
 
 export const settingsApi = {
+  /** 큐를 돌리는 중이라 일부 설정을 못 바꾸는지 */
+  locked: () => invoke<unknown>("get_settings_lock"),
   get: () => invoke<unknown>("get_settings"),
   update: (patch: SettingsPatch) => invoke<unknown>("update_settings", { patch }),
 };
@@ -142,6 +145,10 @@ export function onLcuEvent(handler: (payload: unknown) => void): Unsubscribe {
 
 export function onSettingsChanged(handler: (payload: unknown) => void): Unsubscribe {
   return subscribe(SETTINGS_CHANGED_EVENT, handler);
+}
+
+export function onSettingsLock(handler: (payload: unknown) => void): Unsubscribe {
+  return subscribe(SETTINGS_LOCK_EVENT, handler);
 }
 
 export function onReadyCheck(handler: (payload: unknown) => void): Unsubscribe {

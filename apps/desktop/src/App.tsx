@@ -15,6 +15,7 @@ import { SearchPage } from "./features/search/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { useReadyCheckSync } from "./features/matchmaking/useReadyCheckSync";
 import { useSettingsSync } from "./features/settings/useSettings";
+import { useSettingsLockSync } from "./features/settings/useSettingsLock";
 import { useLcuQuerySync } from "./features/summoner/queries";
 
 const PAGES: Record<Page, ComponentType> = {
@@ -37,6 +38,7 @@ function App() {
   useConnectionSync();
   useLcuQuerySync();
   useSettingsSync();
+  useSettingsLockSync();
   useReadyCheckSync();
   useChampSelectSync();
   usePrimeAudioOnFirstClick();

@@ -16,6 +16,7 @@ use crate::lcu::api;
 use crate::lcu::status::ConnectionStatus;
 use crate::lcu::watcher::LcuState;
 use crate::matchmaking::search::{QueueSearchState, tray_search_line};
+use crate::settings::lock::SettingsLock;
 use crate::settings::model::{AutoAcceptPatch, RuneAutoApplyPatch, Settings, SettingsPatch};
 use crate::settings::store::{SETTINGS_CHANGED_EVENT, SettingsState};
 
@@ -239,7 +240,10 @@ fn toggle(app: &AppHandle, toggle: Toggle) {
     tauri::async_runtime::spawn(async move {
         let state = app.state::<SettingsState>();
         let current = state.get().await;
-        if let Ok(settings) = state.update(flip(toggle, &current)).await {
+        // 메뉴를 펼친 사이에 큐가 시작됐을 수 있다
+        if !app.state::<SettingsLock>().is_locked()
+            && let Ok(settings) = state.update(flip(toggle, &current)).await
+        {
             let _ = app.emit(SETTINGS_CHANGED_EVENT, settings);
         }
         refresh(app.clone()).await;
@@ -263,12 +267,16 @@ pub async fn refresh(app: AppHandle) {
         _ => None,
     };
     let settings = app.state::<SettingsState>().get().await;
+    // 큐를 돌리는 동안에는 누를 수 없게
+    let editable = !app.state::<SettingsLock>().is_locked();
     if let Some(menu) = app.try_state::<TrayMenu>() {
         let _ = menu.status.set_text(
             searching
                 .clone()
                 .unwrap_or_else(|| status_line(status, game_name.as_deref())),
         );
+        let _ = menu.auto_accept.set_enabled(editable);
+        let _ = menu.rune_auto_apply.set_enabled(editable);
         let _ = menu.auto_accept.set_checked(settings.auto_accept.enabled);
         let _ = menu
             .rune_auto_apply
