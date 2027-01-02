@@ -83,7 +83,7 @@ export const KO: LandingContent = {
       {
         key: "tray",
         title: "메뉴 막대에 조용히 상주",
-        body: "창을 닫아도 뒤에서 동작하고, 로그인할 때 자동으로 켤 수 있어요.",
+        body: "창을 닫아도 뒤에서 동작하고, 컴퓨터를 켜면 자동으로 실행돼요.",
       },
       {
         key: "update",
