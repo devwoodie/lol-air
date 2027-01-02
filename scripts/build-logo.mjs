@@ -11,12 +11,14 @@
 //   apps/web/lib/og-image.generated.ts       OG 이미지 SVG (data URI)
 //   docs/brand/og-preview.png                OG 이미지 미리보기 PNG
 //   apps/desktop/src-tauri/icons/tray/       Mac 메뉴 막대 템플릿 아이콘(검정 + 투명, 16px·32px)
+//   apps/desktop/src-tauri/installer/*.bmp   Windows 설치 창 그림 (installer-art.mjs)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import opentype from "opentype.js";
 import { Resvg } from "@resvg/resvg-js";
+import { installerArt } from "./installer-art.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -257,6 +259,18 @@ async function main() {
   const og = ogSvg(wordmark, lockup, fonts);
   const ogPng = new Resvg(og, { fitTo: { mode: "width", value: 1200 } }).render().asPng();
 
+  const installer = installerArt({
+    wind: windPathElement(COLOR.accent),
+    wordmark: (
+      x,
+      y,
+      width,
+    ) => `<g transform="translate(${x} ${y}) scale(${width / wordmark.width})">
+    <path fill="${COLOR.text}" d="${wordmark.d.lol}"/>
+    <path fill="${COLOR.accent}" d="${wordmark.d.air}"/>
+  </g>`,
+  });
+
   const written = await Promise.all([
     write(
       "packages/shared/brand/wordmark.svg",
@@ -273,6 +287,8 @@ async function main() {
     write("docs/brand/og-preview.png", ogPng),
     write("apps/desktop/src-tauri/icons/tray/tray-template.png", trayPng(16)),
     write("apps/desktop/src-tauri/icons/tray/tray-template@2x.png", trayPng(32)),
+    write("apps/desktop/src-tauri/installer/sidebar.bmp", installer.sidebar),
+    write("apps/desktop/src-tauri/installer/header.bmp", installer.header),
   ]);
   process.stdout.write(`${written.join("\n")}\n`);
 }
