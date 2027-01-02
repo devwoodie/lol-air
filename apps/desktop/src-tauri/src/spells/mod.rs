@@ -1,4 +1,4 @@
-//! 점멸 위치 맞추기 (D = spell1, F = spell2). 챔피언을 확정했을 때 점멸이 반대 칸이면 두 칸을 바꾼다.
+//! 챔피언을 확정했을 때 내 스펠 맞추기 (D = spell1, F = spell2): 추천 스펠로 바꾸고 점멸을 설정한 칸에 둔다.
 //! `PATCH /lol-champ-select/v1/session/my-selection` 은 실제 클라이언트로 확인 필요.
 
 use reqwest::Method;
@@ -34,9 +34,24 @@ pub fn place_flash(flash_key: FlashKey, spells: SpellPair) -> SpellPair {
     }
 }
 
-/// 보낼 스펠. 바뀔 게 없으면 None.
-pub fn plan_flash(current: SpellPair, flash_key: FlashKey) -> Option<SpellPair> {
-    let planned = place_flash(flash_key, current);
+/// 추천 스펠을 칸에 나눈다. 지금 쓰는 스펠과 겹치면 그 스펠은 지금 칸에 그대로 둔다.
+fn keep_slots(current: SpellPair, recommended: SpellPair) -> SpellPair {
+    let (first, second) = recommended;
+    if first == current.1 || second == current.0 {
+        (second, first)
+    } else {
+        recommended
+    }
+}
+
+/// 보낼 스펠. 추천이 있으면 추천으로 바꾸고, 점멸은 설정한 칸에 둔다. 바뀔 게 없으면 None.
+pub fn plan_spells(
+    current: SpellPair,
+    recommended: Option<SpellPair>,
+    flash_key: FlashKey,
+) -> Option<SpellPair> {
+    let wanted = recommended.map_or(current, |pair| keep_slots(current, pair));
+    let planned = place_flash(flash_key, wanted);
     (planned != current).then_some(planned)
 }
 
@@ -62,6 +77,7 @@ mod tests {
 
     const IGNITE: i64 = 14;
     const TELEPORT: i64 = 12;
+    const GHOST: i64 = 6;
 
     #[test]
     fn 점멸_위치_맞추기() {
@@ -77,19 +93,101 @@ mod tests {
 
     #[test]
     fn 이미_맞거나_keep_이면_보내지_않는다() {
-        assert_eq!(plan_flash((FLASH_SPELL_ID, IGNITE), FlashKey::D), None);
-        assert_eq!(plan_flash((IGNITE, FLASH_SPELL_ID), FlashKey::F), None);
-        assert_eq!(plan_flash((IGNITE, FLASH_SPELL_ID), FlashKey::Keep), None);
         assert_eq!(
-            plan_flash((IGNITE, FLASH_SPELL_ID), FlashKey::D),
+            plan_spells((FLASH_SPELL_ID, IGNITE), None, FlashKey::D),
+            None
+        );
+        assert_eq!(
+            plan_spells((IGNITE, FLASH_SPELL_ID), None, FlashKey::F),
+            None
+        );
+        assert_eq!(
+            plan_spells((IGNITE, FLASH_SPELL_ID), None, FlashKey::Keep),
+            None
+        );
+        assert_eq!(
+            plan_spells((IGNITE, FLASH_SPELL_ID), None, FlashKey::D),
             Some((FLASH_SPELL_ID, IGNITE))
         );
     }
 
     #[test]
     fn 점멸이_없으면_아무것도_안_한다() {
-        assert_eq!(plan_flash((IGNITE, TELEPORT), FlashKey::D), None);
-        assert_eq!(plan_flash((IGNITE, TELEPORT), FlashKey::F), None);
+        assert_eq!(plan_spells((IGNITE, TELEPORT), None, FlashKey::D), None);
+        assert_eq!(plan_spells((IGNITE, TELEPORT), None, FlashKey::F), None);
+    }
+
+    #[test]
+    fn 추천_스펠로_바꾸되_겹치는_스펠은_지금_칸에_둔다() {
+        // 점멸이 F 에 있으면 F 에, D 에 있으면 D 에 그대로
+        assert_eq!(
+            plan_spells(
+                (IGNITE, FLASH_SPELL_ID),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::Keep
+            ),
+            Some((TELEPORT, FLASH_SPELL_ID))
+        );
+        assert_eq!(
+            plan_spells(
+                (FLASH_SPELL_ID, IGNITE),
+                Some((TELEPORT, FLASH_SPELL_ID)),
+                FlashKey::Keep
+            ),
+            Some((FLASH_SPELL_ID, TELEPORT))
+        );
+    }
+
+    #[test]
+    fn 추천_스펠도_점멸_위치_설정을_따른다() {
+        assert_eq!(
+            plan_spells(
+                (IGNITE, FLASH_SPELL_ID),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::D
+            ),
+            Some((FLASH_SPELL_ID, TELEPORT))
+        );
+        assert_eq!(
+            plan_spells(
+                (IGNITE, GHOST),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::F
+            ),
+            Some((TELEPORT, FLASH_SPELL_ID))
+        );
+    }
+
+    #[test]
+    fn 겹치는_스펠이_없으면_추천_순서대로() {
+        assert_eq!(
+            plan_spells(
+                (IGNITE, GHOST),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::Keep
+            ),
+            Some((FLASH_SPELL_ID, TELEPORT))
+        );
+    }
+
+    #[test]
+    fn 이미_추천_스펠이면_순서가_달라도_보내지_않는다() {
+        assert_eq!(
+            plan_spells(
+                (TELEPORT, FLASH_SPELL_ID),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::Keep
+            ),
+            None
+        );
+        assert_eq!(
+            plan_spells(
+                (TELEPORT, FLASH_SPELL_ID),
+                Some((FLASH_SPELL_ID, TELEPORT)),
+                FlashKey::F
+            ),
+            None
+        );
     }
 
     #[test]

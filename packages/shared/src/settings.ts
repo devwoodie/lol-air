@@ -20,7 +20,7 @@ export const SettingsSchema = z.object({
   matchFoundNotify: z.object({
     enabled: z.boolean(),
   }),
-  /** 챔피언을 확정하면 추천 1번을 LOL.AIR 페이지에 적용 */
+  /** 챔피언을 확정하면 추천 1번의 룬(LOL.AIR 페이지)과 스펠을 적용 */
   runeAutoApply: z.object({
     enabled: z.boolean(),
   }),

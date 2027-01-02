@@ -139,6 +139,7 @@ mod tests {
             primary_style_id: 8100,
             sub_style_id: 8200,
             perk_ids: vec![8112, 1, 2, 3, 4, 5, 5008, 5008, 5008],
+            spells: None,
         };
         let views = build_recommendations(&[page], &perks, &styles);
         assert_eq!(views.len(), 1);
@@ -165,6 +166,7 @@ mod tests {
             primary_style_id: 8100,
             sub_style_id: 8200,
             perk_ids: vec![8112],
+            spells: None,
         };
         let views = build_recommendations(&[page], &HashMap::new(), &HashMap::new());
         assert!(!views[0].applicable);
@@ -204,6 +206,7 @@ mod tests {
             primary_style_id: 8200,
             sub_style_id: 8300,
             perk_ids: vec![8214, 2, 3, 4, 5, 6, 7, 8, 9],
+            spells: None,
         };
         let view = build_recommendation_view(&page, &perks, &styles);
         assert_eq!(view.keystone.name, "콩콩이 소환");

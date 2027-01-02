@@ -1,9 +1,13 @@
 //! 추천 룬 페이지 파싱. `/lol-perks/v1/recommended-pages/...` 응답 모양은 실제 클라이언트로 확인 필요라 두 모양을 다 받는다.
 //! - perks: [{ id, ... }] + primaryPerkStyleId / secondaryPerkStyleId
 //! - selectedPerkIds: [id] + primaryStyleId / subStyleId
+//!
+//! 추천 스펠 summonerSpellIds: [id, id] 도 함께 온다(비공식 스키마 기준, 실제 클라이언트로 확인 필요).
 
 use serde::Deserialize;
 use serde_json::Value;
+
+use crate::spells::SpellPair;
 
 pub const MAX_RECOMMENDATIONS: usize = 3;
 /// 핵심 1 + 주 3 + 보조 2 + 파편 3
@@ -14,6 +18,8 @@ pub struct RecommendedPage {
     pub primary_style_id: i64,
     pub sub_style_id: i64,
     pub perk_ids: Vec<i64>,
+    /// 추천 스펠 (서로 다른 두 개일 때만)
+    pub spells: Option<SpellPair>,
 }
 
 impl RecommendedPage {
@@ -42,6 +48,16 @@ struct RawRecommended {
     sub_style_id: Option<i64>,
     perks: Option<Vec<RawPerk>>,
     selected_perk_ids: Option<Vec<i64>>,
+    /// 모양이 달라도 룬은 쓸 수 있게 Value 로 받는다
+    summoner_spell_ids: Value,
+}
+
+fn parse_spells(value: &Value) -> Option<SpellPair> {
+    let [first, second] = value.as_array()?.as_slice() else {
+        return None;
+    };
+    let pair = (first.as_i64()?, second.as_i64()?);
+    (pair.0 > 0 && pair.1 > 0 && pair.0 != pair.1).then_some(pair)
 }
 
 /// 최대 3개. 알아볼 수 없는 항목은 건너뛴다.
@@ -58,6 +74,7 @@ pub fn parse_recommended(value: &Value) -> Vec<RecommendedPage> {
 }
 
 fn to_page(raw: RawRecommended) -> Option<RecommendedPage> {
+    let spells = parse_spells(&raw.summoner_spell_ids);
     let perk_ids = match (raw.perks, raw.selected_perk_ids) {
         (Some(perks), _) if !perks.is_empty() => perks.into_iter().filter_map(|p| p.id).collect(),
         (_, Some(ids)) => ids,
@@ -72,6 +89,7 @@ fn to_page(raw: RawRecommended) -> Option<RecommendedPage> {
         primary_style_id,
         sub_style_id,
         perk_ids,
+        spells,
     })
 }
 
@@ -95,7 +113,8 @@ mod tests {
             vec![RecommendedPage {
                 primary_style_id: 8100,
                 sub_style_id: 8200,
-                perk_ids: PERKS.to_vec()
+                perk_ids: PERKS.to_vec(),
+                spells: None,
             }]
         );
     }
@@ -110,6 +129,29 @@ mod tests {
         assert_eq!(pages[0].perk_ids, PERKS.to_vec());
         assert!(pages[0].is_complete());
         assert_eq!(pages[0].keystone_id(), Some(8112));
+    }
+
+    #[test]
+    fn 추천_스펠() {
+        let spells = |ids: Value| {
+            let pages = parse_recommended(&json!([{
+                "primaryStyleId": 8100, "subStyleId": 8200, "selectedPerkIds": PERKS, "summonerSpellIds": ids
+            }]));
+            assert_eq!(pages.len(), 1, "스펠이 이상해도 룬은 쓴다");
+            pages[0].spells
+        };
+        assert_eq!(spells(json!([4, 12])), Some((4, 12)));
+        for wrong in [
+            json!([]),
+            json!([4]),
+            json!([4, 12, 14]),
+            json!([4, 4]),
+            json!([0, 4]),
+            json!("4,12"),
+            Value::Null,
+        ] {
+            assert_eq!(spells(wrong), None);
+        }
     }
 
     #[test]

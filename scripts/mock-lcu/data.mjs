@@ -20,11 +20,11 @@ export function perkStylesBody() {
 
 const SHARDS = [5008, 5008, 5001];
 
-/** 아리·신드라 미드용 추천 3개 (감전 / 콩콩이 / 선제공격). 줄마다 하나씩 고른 실제 조합 */
+/** 아리·신드라 미드용 추천 3개 (감전·순간이동 / 콩콩이·점화 / 선제공격·유체화). 줄마다 하나씩 고른 실제 조합 */
 const RECOMMENDED = [
-  { primary: 8100, sub: 8200, perks: [8112, 8126, 8137, 8135, 8226, 8210] },
-  { primary: 8200, sub: 8300, perks: [8214, 8226, 8210, 8237, 8304, 8347] },
-  { primary: 8300, sub: 8200, perks: [8369, 8304, 8345, 8347, 8226, 8210] },
+  { primary: 8100, sub: 8200, perks: [8112, 8126, 8137, 8135, 8226, 8210], spells: [4, 12] },
+  { primary: 8200, sub: 8300, perks: [8214, 8226, 8210, 8237, 8304, 8347], spells: [4, 14] },
+  { primary: 8300, sub: 8200, perks: [8369, 8304, 8345, 8347, 8226, 8210], spells: [4, 6] },
 ];
 
 const perkById = new Map(PERKS.map((perk) => [perk.id, perk]));
@@ -38,7 +38,7 @@ const HOWLING_ABYSS = 12;
  */
 export function recommendedPages(championId, position, mapId = 11) {
   const pages = mapId === HOWLING_ABYSS ? [...RECOMMENDED.slice(1), RECOMMENDED[0]] : RECOMMENDED;
-  return pages.map(({ primary, sub, perks }) => ({
+  return pages.map(({ primary, sub, perks, spells }) => ({
     championId,
     position,
     isDefaultPosition: true,
@@ -46,6 +46,7 @@ export function recommendedPages(championId, position, mapId = 11) {
     secondaryPerkStyleId: sub,
     keystone: perkById.get(perks[0]),
     perks: [...perks, ...SHARDS].map((id) => perkById.get(id) ?? { id, name: String(id) }),
+    summonerSpellIds: spells,
   }));
 }
 

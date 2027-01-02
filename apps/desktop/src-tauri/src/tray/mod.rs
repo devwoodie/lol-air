@@ -117,7 +117,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     let rune_auto_apply = CheckMenuItem::with_id(
         handle,
         MENU_RUNE_AUTO_APPLY,
-        "룬 자동 적용",
+        "룬/스펠 자동 적용",
         true,
         true,
         None::<&str>,

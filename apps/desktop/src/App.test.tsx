@@ -504,7 +504,7 @@ describe("홈", () => {
     const toggle = await within(quick).findByRole("switch", { name: "자동 수락" });
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(within(quick).getByRole("switch", { name: "게임 잡힘 알림" })).toBeEnabled();
-    expect(within(quick).getByRole("switch", { name: "룬 자동 적용" })).toBeEnabled();
+    expect(within(quick).getByRole("switch", { name: "룬/스펠 자동 적용" })).toBeEnabled();
     expect(
       await within(screen.getByRole("region", { name: "최근 전적" })).findByText(
         "최근 경기가 없어요",
@@ -642,7 +642,7 @@ describe("설정", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
   }
 
-  it("자동 수락·게임 잡힘 알림·룬 자동 적용이 동작하고 점멸 위치를 고른다", async () => {
+  it("자동 수락·게임 잡힘 알림·룬/스펠 자동 적용이 동작하고 점멸 위치를 고른다", async () => {
     openSettings();
     const features = screen.getByRole("region", { name: "기능" });
     const toggle = await within(features).findByRole("switch", { name: "자동 수락" });
@@ -652,8 +652,9 @@ describe("설정", () => {
       "게임이 잡히면 3초 뒤 자동으로 수락해요. 그 전에 직접 수락하거나 거절하면 그대로 둬요.",
     );
     expect(within(features).getByText("3초 뒤")).toBeInTheDocument();
-    expect(within(features).getByRole("switch", { name: "룬 자동 적용" })).toBeEnabled();
-    expect(within(features).queryByRole("switch", { name: /스펠/ })).not.toBeInTheDocument();
+    expect(within(features).getByRole("switch", { name: "룬/스펠 자동 적용" })).toBeEnabled();
+    // 스펠만 따로 켜고 끄는 스위치는 없다
+    expect(within(features).getAllByRole("switch", { name: /스펠/ })).toHaveLength(1);
     expect(within(features).getByRole("radiogroup", { name: "점멸 위치" })).toBeInTheDocument();
   });
 

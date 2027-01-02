@@ -131,6 +131,7 @@ mod tests {
             primary_style_id: 8100,
             sub_style_id: 8200,
             perk_ids: vec![8112, 8126, 8138, 8135, 8226, 8210, 5008, 5008, 5001],
+            spells: None,
         }
     }
 

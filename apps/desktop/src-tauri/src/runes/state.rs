@@ -1,4 +1,4 @@
-//! 챔피언 선택 상태와 처리: 세션 이벤트 → 추천 룬 → (자동) 적용 → 점멸 위치 → 화면에 알림.
+//! 챔피언 선택 상태와 처리: 세션 이벤트 → 추천 룬 → (자동) 적용 → 스펠 → 화면에 알림.
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use crate::lcu::events::LcuEvent;
 use crate::lcu::watcher::LcuState;
 use crate::settings::model::FlashKey;
 use crate::settings::store::SettingsState;
-use crate::spells::{plan_flash, set_my_spells};
+use crate::spells::{plan_spells, set_my_spells};
 
 use super::apply::{RuneError, apply_page};
 use super::auto_apply::should_auto_apply;
@@ -36,9 +36,9 @@ struct Inner {
     pages: Vec<RecommendedPage>,
     /// 마지막으로 받은 내 칸 (챔피언·포지션·스펠)
     pick: Option<MyPick>,
-    /// 이번 챔피언 선택에서 룬·점멸 위치를 자동으로 맞춘 챔피언
+    /// 이번 챔피언 선택에서 룬·스펠을 자동으로 맞춘 챔피언
     runes_applied_for: Option<i64>,
-    flash_applied_for: Option<i64>,
+    spells_applied_for: Option<i64>,
     game_data: Option<Arc<GameData>>,
     /// 이번 챔피언 선택의 맵 (한 번 받아 둔다, 챔피언 선택이 끝나면 비움)
     map: Option<GameMap>,
@@ -175,10 +175,10 @@ impl RunesState {
         }
         self.emit_view(app).await;
         self.auto_apply_runes(app, client, &pick).await;
-        self.auto_place_flash(app, client, &pick).await;
+        self.auto_set_spells(app, client, &pick).await;
     }
 
-    /// 룬 자동 적용: 챔피언 확정 때 추천 1번, 챔피언마다 한 번
+    /// 룬: 챔피언 확정 때 추천 1번, 챔피언마다 한 번
     async fn auto_apply_runes(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
         let enabled = app
             .state::<SettingsState>()
@@ -200,23 +200,33 @@ impl RunesState {
         }
     }
 
-    /// 점멸 위치: 챔피언 확정 때 점멸이 반대 칸이면 바꾼다. 챔피언마다 한 번, "그대로"면 하지 않는다.
-    async fn auto_place_flash(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
-        let flash_key = app.state::<SettingsState>().get().await.flash_key;
-        let applied_for = self.inner.read().await.flash_applied_for;
+    /// 스펠: 챔피언 확정 때 추천 1번의 스펠로 바꾸고(자동 적용이 켜져 있을 때) 점멸을 설정한 칸에 둔다.
+    /// 챔피언마다 한 번이라 그 뒤에 직접 바꾼 스펠은 건드리지 않는다.
+    async fn auto_set_spells(&self, app: &AppHandle, client: &LcuClient, pick: &MyPick) {
+        // 지금 스펠을 모르면 다음 세션 이벤트에서 다시 본다
+        let Some(current) = pick.spells else {
+            return;
+        };
+        let settings = app.state::<SettingsState>().get().await;
+        let (applied_for, recommended) = {
+            let inner = self.inner.read().await;
+            let recommended = inner
+                .pages
+                .get(AUTO_APPLY_INDEX)
+                .and_then(|page| page.spells)
+                .filter(|_| settings.rune_auto_apply.enabled);
+            (inner.spells_applied_for, recommended)
+        };
         if !should_auto_apply(
-            flash_key != FlashKey::Keep,
+            recommended.is_some() || settings.flash_key != FlashKey::Keep,
             pick.champion_id,
             pick.locked,
             applied_for,
         ) {
             return;
         }
-        self.inner.write().await.flash_applied_for = pick.champion_id;
-        if let Some(planned) = pick
-            .spells
-            .and_then(|current| plan_flash(current, flash_key))
-        {
+        self.inner.write().await.spells_applied_for = pick.champion_id;
+        if let Some(planned) = plan_spells(current, recommended, settings.flash_key) {
             // 바뀐 스펠은 세션 Update 이벤트로 다시 들어와 화면에 반영된다
             let _ = set_my_spells(client, planned).await;
         }

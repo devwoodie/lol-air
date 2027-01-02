@@ -36,6 +36,12 @@ describe("칼바람 챔피언 선택 (mock)", () => {
     assert.equal(aram.length, rift.length);
     assert.notEqual(aram[0].primaryPerkStyleId, rift[0].primaryPerkStyleId);
   });
+
+  it("추천마다 스펠 두 개가 함께 온다", () => {
+    const pages = recommendedPages(103, "middle", 11);
+    assert.deepEqual(pages[0].summonerSpellIds, [4, 12]);
+    assert.ok(pages.every((page) => page.summonerSpellIds.length === 2));
+  });
 });
 
 describe("매칭 찾기와 게임 결과 (mock)", () => {
