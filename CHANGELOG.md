@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.4.1](https://github.com/devwoodie/lol-air/compare/v1.4.0...v1.4.1) (2027-01-02)
+
+
+### 새 기능
+
+* 윈도우 설치 창을 앱과 같은 디자인과 자연스러운 한국어로 ([d523bff](https://github.com/devwoodie/lol-air/commit/d523bff0b20cf1d5e942fad1b66359c3b4f33383))
+
+
+### 고친 것
+
+* 윈도우에서 Alt+Tab을 누르면 앱 아이콘이 보이지 않던 문제 ([391d51c](https://github.com/devwoodie/lol-air/commit/391d51c84f265e03a2cb48b85b3825c406f32308))
+
+
+### 문서
+
+* 윈도우 창 아이콘과 설치 창 꾸미기 반영 ([a538288](https://github.com/devwoodie/lol-air/commit/a5382883cdf2055e62aa6cb0f398374a7d08cea9))
+
 ## [1.4.0](https://github.com/devwoodie/lol-air/compare/v1.3.0...v1.4.0) (2027-01-02)
 
 
