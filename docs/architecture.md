@@ -11,7 +11,7 @@ lol-air/
 │  │     ├─ lcu/          LCU 연결·HTTP·웹소켓
 │  │     ├─ matchmaking/  수락 창·자동 수락·게임 잡힘 알림
 │  │     ├─ runes/        추천 룬·룬 자동 적용·룬 구조
-│  │     ├─ spells/       점멸 위치
+│  │     ├─ spells/       추천 스펠·점멸 위치
 │  │     ├─ champion/     선택 챔피언(챔피언 정보·추천 아이템)
 │  │     ├─ matches/      내 전적
 │  │     ├─ search/       소환사 검색(검색 서버 요청·SQLite 캐시)
@@ -124,14 +124,14 @@ Tauri 이벤트·명령
 
 **실제 클라이언트로 확인 필요**: ready-check 필드와 상태 이름, 404 동작, accept 응답 코드, 알림음 이름(macOS `NSUserNotificationDefaultSoundName`, Windows `Default`)과 개발 빌드에서 알림이 뜨는지.
 
-#### 추천 룬·룬 자동 적용 (`src-tauri/src/runes`)
+#### 추천 룬·룬/스펠 자동 적용 (`src-tauri/src/runes`)
 
 1. 웹소켓 champ-select 세션에서 내 칸(localPlayerCellId)의 챔피언과 포지션을 읽는다. 확정 전에는 pick intent 를 보여 준다.
 2. 챔피언·포지션이 바뀔 때만 추천을 다시 받는다(최대 3개). 룬 이름·아이콘은 game-data 에서 한 번 받아 두고, iconPath 는 CommunityDragon 주소로 바꾼다
    (`/lol-game-data/assets/v1/` 뒤를 소문자로 → `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/...`, 실제 주소 200 확인함).
 3. 적용: 페이지 목록에서 "LOL.AIR " 로 시작하고 편집 가능한 우리 페이지가 있으면 그것만 PUT, 없으면 빈 칸에 POST, 칸이 가득 찼으면 사용자 페이지 하나에 PUT, 그다음 현재 페이지로 지정.
    **우리 페이지나 빈 칸이 있으면 사용자 페이지는 건드리지 않는다.** 칸은 지울 수 있는(사용자가 만든) 페이지 수로 센다. 가득 찼거나 클라이언트가 만들기를 거절하면(4xx) 지금 쓰는 페이지(기본 제공 페이지를 쓰는 중이면 마지막 사용자 페이지)에 이름까지 덮어쓴다. 그 뒤로는 그 페이지가 우리 페이지라 다른 사용자 페이지는 그대로다. 덮어쓸 페이지도 없으면 아무것도 보내지 않고 안내한다. 룬이 9개가 아니면 보내지 않는다.
-4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번을 적용한다(pick intent 로는 하지 않음). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
+4. 자동 적용(설정 `runeAutoApply`, 기본 켜짐): **챔피언을 확정했을 때만** 추천 1번의 룬과 스펠을 적용한다(pick intent 로는 하지 않음). 이번 챔피언 선택에서 같은 챔피언에는 한 번만, 챔피언을 바꾸면 다시.
 5. 세션 Delete 또는 게임 단계가 ChampSelect 가 아니면 상태를 비운다.
 
 페이지 이름은 `LOL.AIR {챔피언}`, 25자를 넘으면 자른다.
@@ -162,14 +162,17 @@ Tauri 이벤트·명령
 - 상세는 (gameId, 내 puuid) 별로 앱 실행 중 캐시(끝난 경기라 바뀌지 않음). 목록은 `["lcu", "matches"]` 쿼리라 연결이 끊기면 지워진다.
 - 갱신: 게임이 끝나면 `matches://changed`. 어떤 신호가 실제로 오는지(EndOfGame 직후 전적에 바로 들어가는지 포함) **확인 필요**라 gameflow 와 `/lol-match-history/` 이벤트 둘 다 본다.
 
-#### 점멸 위치 (`src-tauri/src/spells`)
+#### 추천 스펠·점멸 위치 (`src-tauri/src/spells`)
+
+- 추천 스펠: 추천 룬 응답의 `summonerSpellIds`(비공식 LCU 스키마 16.21 기준). `runeAutoApply` 가 켜져 있으면 챔피언을 확정했을 때 추천 1번의 스펠로 바꾼다. 지금 쓰는 스펠과 겹치는 스펠은 지금 칸에 두고, 점멸은 `flashKey` 를 따른다. 서로 다른 스펠 두 개가 아니면 추천을 쓰지 않는다. 룬 적용이 실패해도 스펠은 따로 적용한다.
+- 챔피언마다 한 번만 바꾼다. 그 뒤에 직접 바꾼 스펠은 건드리지 않는다. 추천 카드를 직접 누르면 룬만 바뀐다.
 
 - 설정 `flashKey`: `keep`(그대로, 기본 — 아무것도 안 함) / `D` / `F`. D = spell1, F = spell2.
-- 챔피언을 확정했을 때 한 번(챔피언마다), 점멸(id 4)이 반대 칸에 있으면 `PATCH /lol-champ-select/v1/session/my-selection` 으로 두 칸을 바꾼다. 점멸이 없거나 이미 맞으면 보내지 않는다.
+- 추천 스펠을 쓰지 않을 때도 챔피언을 확정했을 때 한 번(챔피언마다), 점멸(id 4)이 반대 칸에 있으면 `PATCH /lol-champ-select/v1/session/my-selection` 으로 두 칸을 바꾼다. 점멸이 없거나 이미 맞으면 보내지 않는다.
 - 소환사 주문 아이콘: iconPath `/lol-game-data/assets/DATA/Spells/Icons2D/...` 도 `/lol-game-data/assets/` 뒤를 소문자로 CommunityDragon `.../global/default/data/...` 에 이어 붙인다(실제 주소 200 확인).
-- 룬·스펠 프리셋(저장·자동 기억)은 두지 않는다(제품 결정). 룬 자동 적용은 챔피언 확정 때 추천 1번만.
+- 룬·스펠 프리셋(저장·자동 기억)은 두지 않는다(제품 결정). 룬/스펠 자동 적용은 챔피언 확정 때 추천 1번만.
 
-**실제 클라이언트로 확인 필요**: my-selection PATCH 본문·응답, 세션의 spell1Id·spell2Id, 점멸 id 4.
+**실제 클라이언트로 확인 필요**: my-selection PATCH 본문·응답, 세션의 spell1Id·spell2Id, 점멸 id 4, 추천 룬 응답의 summonerSpellIds 가 채워져 오는지.
 
 #### 이미지
 
@@ -204,10 +207,10 @@ React 화면 ──invoke──▶ Rust(reqwest) ──HTTPS──▶ lol-air.de
 
 ### 3. 트레이·창 숨김·단일 실행 (`src-tauri/src/tray`)
 
-- 창 닫기(Mac 빨간 버튼·Windows 우리 닫기 버튼·Cmd+W·Alt+F4)는 `CloseRequested` 에서 `prevent_close` 후 창만 숨긴다. 자동 수락·룬 자동 적용·게임 잡힘 알림은 Rust 백엔드라 창이 숨겨져도 그대로 동작한다. 처음 한 번만 "LOL.AIR는 메뉴 막대(Windows: 작업 표시줄 알림 영역)에서 계속 실행 중이에요" 알림을 보낸다(본 적 있음은 settings.json 의 `trayHintShown`).
+- 창 닫기(Mac 빨간 버튼·Windows 우리 닫기 버튼·Cmd+W·Alt+F4)는 `CloseRequested` 에서 `prevent_close` 후 창만 숨긴다. 자동 수락·룬/스펠 자동 적용·게임 잡힘 알림은 Rust 백엔드라 창이 숨겨져도 그대로 동작한다. 처음 한 번만 "LOL.AIR는 메뉴 막대(Windows: 작업 표시줄 알림 영역)에서 계속 실행 중이에요" 알림을 보낸다(본 적 있음은 settings.json 의 `trayHintShown`).
 - 진짜 종료: 트레이 메뉴 "종료", Mac Cmd+Q. Dock 아이콘은 그대로 두고, 숨긴 채 Dock 아이콘을 누르면(Reopen) 창을 다시 보인다.
 - 트레이 아이콘: Mac 은 한 줄 바람 단색 템플릿 이미지(`icons/tray/`, `pnpm logo` 가 만든다 — 알파만 써서 밝은·어두운 메뉴 막대에 맞춰 색이 바뀜), Windows 는 앱 아이콘. Mac 은 클릭하면 메뉴, Windows 는 왼쪽 클릭 = 창 열기, 오른쪽 클릭 = 메뉴.
-- 메뉴: 상태 줄("롤 클라이언트 연결됨 · 닉네임" / "롤을 기다리는 중", 누를 수 없음) · LOL.AIR 열기 · 자동 수락 (3초 뒤) · 룬 자동 적용 · 종료. 체크 메뉴는 저장된 설정을 뒤집고 `settings://changed` 를 보내 화면과 맞춘다. 화면에서 설정을 바꾸거나(`update_settings`) 연결 상태가 바뀌면(감시 작업) 메뉴 첫 줄·체크·툴팁("LOL.AIR · 롤 연결됨" / "LOL.AIR · 롤을 기다리는 중")을 다시 맞춘다. 상태는 기존 LcuState·SettingsState 만 읽는다.
+- 메뉴: 상태 줄("롤 클라이언트 연결됨 · 닉네임" / "롤을 기다리는 중", 누를 수 없음) · LOL.AIR 열기 · 자동 수락 (3초 뒤) · 룬/스펠 자동 적용 · 종료. 체크 메뉴는 저장된 설정을 뒤집고 `settings://changed` 를 보내 화면과 맞춘다. 화면에서 설정을 바꾸거나(`update_settings`) 연결 상태가 바뀌면(감시 작업) 메뉴 첫 줄·체크·툴팁("LOL.AIR · 롤 연결됨" / "LOL.AIR · 롤을 기다리는 중")을 다시 맞춘다. 상태는 기존 LcuState·SettingsState 만 읽는다.
 - 로그인 시 자동 실행: `tauri-plugin-autostart`(macOS LaunchAgent, Windows 레지스트리 Run). 등록할 때 `--autostart` 인자를 붙여 두고, 이 인자로 켜지면 창을 보이지 않고 트레이에만 상주한다(창 설정은 `visible: false` 로 만들고, 직접 켰을 때만 setup 에서 보인다 — macOS 설정 파일은 windows 배열을 통째로 바꾸므로 거기에도 `visible: false`). LCU 감시 등 백엔드는 창과 상관없이 setup 에서 늘 시작한다. 상태의 주인은 OS 등록 상태라 따로 저장하지 않고 `get_autostart`/`set_autostart`(등록·해제 뒤 다시 읽음)로 다룬다. 개발 빌드(`debug_assertions`)에서는 개발용 실행 파일이 등록되지 않게 막고 화면에 "설치된 앱에서만 설정할 수 있어요". 트레이 메뉴에는 넣지 않는다(자주 바꾸는 설정이 아니고 메뉴가 길어져서).
 - 두 번 실행 방지: `tauri-plugin-single-instance`. 이미 켜져 있으면 기존 창을 보여 주고 새 실행은 끝난다.
 - 숨긴 창의 효과음(Web Audio)은 **확인 필요**. 게임 잡힘은 Rust 가 시스템 소리가 있는 데스크톱 알림을 보내므로 숨김 상태에서도 소리는 난다.
