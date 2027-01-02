@@ -5,6 +5,8 @@ interface ToggleRowProps {
   /** 이름 옆 작은 보조 글자 (예: "3초 뒤") */
   hint?: string;
   description?: string;
+  /** 설명 바로 아랫줄에 붙는 상태 안내 (못 바꾸는 까닭, 오류) */
+  note?: ReactNode;
   checked?: boolean;
   /** 기능이 생기기 전까지는 비활성 */
   disabled?: boolean;
@@ -18,6 +20,7 @@ export function ToggleRow({
   label,
   hint,
   description,
+  note,
   checked = false,
   disabled = false,
   onChange,
@@ -31,6 +34,7 @@ export function ToggleRow({
           {hint && <span className="ml-1.5 text-[11px] text-air-muted">{hint}</span>}
         </p>
         {description && <p className="mt-0.5 text-[11px] text-air-faint">{description}</p>}
+        {note && <div className="mt-0.5 text-[11px] text-air-muted">{note}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {extra}

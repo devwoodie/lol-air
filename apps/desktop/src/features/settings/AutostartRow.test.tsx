@@ -30,9 +30,7 @@ describe("로그인 시 자동 실행", () => {
     await waitFor(() => expect(toggle()).toBeEnabled());
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(
-      screen.getByText(
-        "켜 두면 롤을 켤 때마다 앱을 따로 열 필요가 없어요. 메뉴 막대(알림 영역)에서 조용히 시작해요.",
-      ),
+      screen.getByText("켜 두면 롤을 켤 때마다 앱을 따로 열 필요가 없어요."),
     ).toBeInTheDocument();
     fireEvent.click(toggle());
     await waitFor(() => expect(autostartApi.set).toHaveBeenCalledWith(true));
@@ -52,7 +50,9 @@ describe("로그인 시 자동 실행", () => {
   it("개발 빌드에서는 막고 안내", async () => {
     vi.mocked(autostartApi.get).mockResolvedValue({ enabled: false, available: false });
     renderRow();
-    expect(await screen.findByText("설치된 앱에서만 설정할 수 있어요")).toBeInTheDocument();
+    const note = await screen.findByText("설치된 앱에서만 설정할 수 있어요");
+    // 설명 바로 아랫줄에 붙는다 (줄 밖에 두면 사이가 벌어진다)
+    expect(note.previousElementSibling).toHaveTextContent("켜 두면 롤을 켤 때마다");
     expect(toggle()).toBeDisabled();
     fireEvent.click(toggle());
     expect(autostartApi.set).not.toHaveBeenCalled();

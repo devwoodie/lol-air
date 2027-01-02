@@ -26,23 +26,22 @@ export function AutostartRow() {
   const available = state?.available ?? false;
 
   return (
-    <div>
-      <ToggleRow
-        label="컴퓨터를 켜면 LOL.AIR 자동 실행"
-        description="켜 두면 롤을 켤 때마다 앱을 따로 열 필요가 없어요. 메뉴 막대(알림 영역)에서 조용히 시작해요."
-        checked={state?.enabled ?? false}
-        disabled={!available || isPending}
-        onChange={(enabled) => mutate(enabled)}
-      />
-      {state && !available && (
-        <p className="-mt-1 pb-2 text-[11px] text-air-faint">설치된 앱에서만 설정할 수 있어요</p>
-      )}
-      {isError && (
-        <p className="-mt-1 flex items-center gap-1.5 pb-2 text-[11px] text-air-muted">
-          <CircleAlert className="size-3 text-air-loss" aria-hidden />
-          자동 실행 설정을 바꾸지 못했어요
-        </p>
-      )}
-    </div>
+    <ToggleRow
+      label="컴퓨터를 켜면 LOL.AIR 자동 실행"
+      description="켜 두면 롤을 켤 때마다 앱을 따로 열 필요가 없어요."
+      note={
+        isError ? (
+          <span className="flex items-center gap-1.5">
+            <CircleAlert className="size-3 text-air-loss" aria-hidden />
+            자동 실행 설정을 바꾸지 못했어요
+          </span>
+        ) : (
+          state && !available && "설치된 앱에서만 설정할 수 있어요"
+        )
+      }
+      checked={state?.enabled ?? false}
+      disabled={!available || isPending}
+      onChange={(enabled) => mutate(enabled)}
+    />
   );
 }

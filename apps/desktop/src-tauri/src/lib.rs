@@ -80,11 +80,10 @@ pub fn run() {
             updater::spawn_checks(app.handle().clone());
             // 백엔드(LCU 감시 → 자동 수락·룬·알림)는 창과 상관없이 늘 시작한다
             tauri::async_runtime::spawn(watch(app.handle().clone()));
-            // 창은 숨긴 채 만들어지고(tauri.conf.json visible false), 직접 켰을 때만 보인다.
-            // 로그인 자동 실행(--autostart)이면 트레이에만 상주
-            if !autostart::launched_by_autostart(std::env::args()) {
-                tray::show_main_window(app.handle());
-            }
+            autostart::enable_by_default(app.handle());
+            // 창은 숨긴 채 만들어지고(tauri.conf.json visible false) 준비가 끝나면 보인다.
+            // 컴퓨터를 켤 때 자동 실행돼도 켜진 줄 알 수 있게 똑같이 보인다
+            tray::show_main_window(app.handle());
             Ok(())
         })
         // 창 닫기(빨간 버튼·닫기 버튼·Cmd+W·Alt+F4)는 끝내지 않고 숨긴다. 진짜 종료는 트레이 "종료"·Cmd+Q
