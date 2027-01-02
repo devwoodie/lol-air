@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0](https://github.com/devwoodie/lol-air/compare/v1.3.0...v1.4.0) (2027-01-02)
+
+
+### 새 기능
+
+* 게임 잡힘 효과음을 차임·종·마림바·알람 중에 선택 ([3583fa5](https://github.com/devwoodie/lol-air/commit/3583fa5745bf44f70f264acfff2c07a5bacd3885))
+* 오로라 배경과 떠 있는 본문 패널 ([70fa1e8](https://github.com/devwoodie/lol-air/commit/70fa1e8fa85719c0937c02ced7c47d0225fbf891))
+* 증강 칼바람(아수라장)을 전적에 표시하고 챔피언 기록을 따로 집계 ([5a468e3](https://github.com/devwoodie/lol-air/commit/5a468e33e53e09afcabe92383da9baae11c35f19))
+* 챔피언을 확정하면 추천 룬과 함께 스펠도 자동 적용 ([3b6b9b1](https://github.com/devwoodie/lol-air/commit/3b6b9b15cc638ff7c039ce4e6049a6eb70c8e801))
+* 컴퓨터를 켜면 자동으로 실행되고 창도 함께 표시 ([7f589a4](https://github.com/devwoodie/lol-air/commit/7f589a49308cf63b7d089027f9257f5b835d009f))
+* 큐를 돌리는 동안 자동 수락·알림·룬/스펠 자동 적용 잠금 ([dd9b300](https://github.com/devwoodie/lol-air/commit/dd9b3006dc08c05dd21cc147e710425ab35234fd))
+* 홈 빠른 설정에 LP 변화 알림 추가 ([2aa8c96](https://github.com/devwoodie/lol-air/commit/2aa8c96e830cbcb331887ed7e1874ddba32658da))
+* 홈의 내 소환사 칸을 은은한 유리 느낌으로 ([cf67112](https://github.com/devwoodie/lol-air/commit/cf67112962d5d60db73d6e4c838fc76d50e41942))
+
+
+### 고친 것
+
+* 경기 상세와 추천 아이템의 이름이 빈칸으로 남던 문제 ([cf72b41](https://github.com/devwoodie/lol-air/commit/cf72b412083495c8c3a360db493a884677ab6576))
+* 룬 페이지가 가득 차면 추천 룬이 적용되지 않던 문제 ([3a1d811](https://github.com/devwoodie/lol-air/commit/3a1d811fe3e29df2045caa07ee6cc20e411fcfff))
+* 윈도우에서 투박하던 스크롤 막대를 얇고 둥글게 ([0b65f4d](https://github.com/devwoodie/lol-air/commit/0b65f4d91cd340361e9477b2dd7f3884eb8f781b))
+* 챔피언을 확정하기 전에 룬과 스펠이 적용되던 문제 ([3602fdb](https://github.com/devwoodie/lol-air/commit/3602fdb172ccf6442a8b29fcad1f45fc06e913c5))
+* 추천 룬을 한 번 못 받으면 다시 받지 않던 문제 ([3e403aa](https://github.com/devwoodie/lol-air/commit/3e403aac438eb3d3330535c7e4088afe5f8f6735))
+
 ## [1.3.0](https://github.com/devwoodie/lol-air/compare/v1.2.0...v1.3.0) (2026-12-31)
 
 
