@@ -88,6 +88,9 @@ describe("한국어 소개 페이지 /", () => {
     expect(body).toContain("곧: 소환사 검색 (Riot 정식 키 승인 후)");
     expect(body).toContain("v1.1.0 · Windows 10 이상 · Mac(M칩·인텔) · 무료");
     expect(html.indexOf(RELEASE.windows)).toBeLessThan(html.indexOf(RELEASE.mac));
+    expect(body).toContain("Windows 다운로드");
+    expect(body).toContain("Mac 다운로드");
+    expect(body).not.toContain("내려받기");
     expect(body).toContain("시스템 설정 → 개인정보 보호 및 보안 → 아래쪽의 그래도 열기");
     expect(html).toContain('<b class="text-air-text">추가 정보</b>를 눌러요.');
     expect(body).toContain(DISCLAIMER_KO);

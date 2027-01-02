@@ -51,8 +51,8 @@ export const KO: LandingContent = {
     meta: "Windows 10 이상 · Mac(M칩·인텔) · 무료",
   },
   download: {
-    mac: "Mac 용 내려받기",
-    windows: "Windows 용 내려받기",
+    mac: "Mac 다운로드",
+    windows: "Windows 다운로드",
     mobileHint: "데스크톱 앱이에요. PC에서 내려받아 주세요.",
   },
   previewLabel: "LOL.AIR 홈 화면 미리보기: 내 정보, 빠른 설정, 최근 전적",
