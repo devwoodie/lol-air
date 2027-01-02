@@ -41,6 +41,8 @@ pub struct ItemStack {
 pub struct ItemBuild {
     pub starting: Vec<Vec<ItemStack>>,
     pub stages: Vec<Vec<RuneInfo>>,
+    /// 이름표를 못 받아 이름이 비었으면 false. 화면이 다시 받는다
+    pub names_ready: bool,
 }
 
 /// "Items/1056" → 1056
@@ -168,8 +170,10 @@ pub fn parse_item_build(bin: &Value, position: Option<&str>, map: GameMap) -> Op
     )
 }
 
-/// 아이템 이름·아이콘을 붙인다 (모르는 아이템은 이름 없이)
-pub fn build_item_view(raw: &RawItemBuild, items: &HashMap<i64, AssetInfo>) -> ItemBuild {
+/// 아이템 이름·아이콘을 붙인다 (모르는 아이템이나 이름표가 없으면 이름 없이)
+pub fn build_item_view(raw: &RawItemBuild, names: Option<&HashMap<i64, AssetInfo>>) -> ItemBuild {
+    let empty = HashMap::new();
+    let items = names.unwrap_or(&empty);
     ItemBuild {
         starting: raw
             .starting
@@ -189,6 +193,7 @@ pub fn build_item_view(raw: &RawItemBuild, items: &HashMap<i64, AssetInfo>) -> I
             .iter()
             .map(|stage| stage.iter().map(|id| info(*id, items)).collect())
             .collect(),
+        names_ready: names.is_some(),
     }
 }
 
@@ -303,7 +308,7 @@ mod tests {
                 icon_url: Some("https://x/p.png".into()),
             },
         )]);
-        let view = build_item_view(&raw, &items);
+        let view = build_item_view(&raw, Some(&items));
         assert_eq!(view.starting[0][1].item.name, "체력 물약");
         assert_eq!(view.starting[0][1].count, 2);
         assert_eq!(view.starting[0][0].item.name, "");

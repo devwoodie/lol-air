@@ -164,7 +164,7 @@ async fn with_match_context<T>(
         spells: game_data.as_ref().map(|d| &d.spells),
         perks: game_data.as_ref().map(|d| &d.perks),
         styles: game_data.as_ref().map(|d| &d.styles),
-        items: Some(&*items),
+        items: items.as_deref(),
     };
     run(&client, puuid.as_deref(), &lookups).await
 }

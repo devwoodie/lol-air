@@ -14,7 +14,7 @@ use crate::lcu::client::LcuClient;
 use crate::runes::assets::{AssetInfo, parse_asset_map};
 
 use super::details::{ChampionDetails, parse_champion};
-use super::items::{ItemBuild, build_item_view, parse_item_build};
+use super::items::{ItemBuild, RawItemBuild, build_item_view, parse_item_build};
 
 pub const ITEMS_PATH: &str = "/lol-game-data/assets/v1/items.json";
 /// CommunityDragon 게임 파일 (비공식, 패치 때 구조가 바뀔 수 있음)
@@ -83,7 +83,8 @@ async fn fetch_bin(cdragon_base: &str, alias: &str) -> Option<Value> {
 #[derive(Default)]
 pub struct ChampionState {
     details: RwLock<HashMap<i64, ChampionDetails>>,
-    builds: RwLock<HashMap<(i64, GameMap, String), ItemBuild>>,
+    /// 아이템 id 묶음만 둔다. 이름은 보여 줄 때마다 붙인다(이름표를 못 받은 결과가 남지 않게)
+    builds: RwLock<HashMap<(i64, GameMap, String), Arc<RawItemBuild>>>,
     items: RwLock<Option<Arc<HashMap<i64, AssetInfo>>>>,
 }
 
@@ -104,19 +105,17 @@ impl ChampionState {
         Ok(details)
     }
 
-    pub async fn item_names(&self, client: &LcuClient) -> Arc<HashMap<i64, AssetInfo>> {
+    /// 아이템 이름·아이콘. 못 받았으면 None 이고 다음에 다시 시도한다
+    pub async fn item_names(&self, client: &LcuClient) -> Option<Arc<HashMap<i64, AssetInfo>>> {
         if let Some(items) = self.items.read().await.clone() {
-            return items;
+            return Some(items);
         }
-        // 이름을 못 받아도 아이콘 없이 id 로는 보여 줄 수 있게 빈 목록으로 둔다(다음에 다시 시도)
-        match client.get_json(ITEMS_PATH).await {
-            Ok(value) => {
-                let items = Arc::new(parse_asset_map(&value));
-                *self.items.write().await = Some(items.clone());
-                items
-            }
-            Err(_) => Arc::new(HashMap::new()),
+        let items = Arc::new(parse_asset_map(&client.get_json(ITEMS_PATH).await.ok()?));
+        if items.is_empty() {
+            return None;
         }
+        *self.items.write().await = Some(items.clone());
+        Some(items)
     }
 
     /// 맵(협곡·칼바람)에 맞는 추천 아이템. 챔피언·맵·포지션별로 캐시한다.
@@ -131,17 +130,38 @@ impl ChampionState {
     ) -> Result<ItemBuild, ChampionError> {
         let position = position.filter(|_| map.has_positions());
         let key = (champion_id, map, position.unwrap_or_default().to_owned());
-        if let Some(found) = self.builds.read().await.get(&key) {
-            return Ok(found.clone());
-        }
+        let cached = self.builds.read().await.get(&key).cloned();
+        let raw = match cached {
+            Some(raw) => raw,
+            None => {
+                let raw = self
+                    .fetch_build(client, champion_id, position, map, cdragon_base)
+                    .await?;
+                self.builds.write().await.insert(key, raw.clone());
+                raw
+            }
+        };
+        Ok(build_item_view(
+            &raw,
+            self.item_names(client).await.as_deref(),
+        ))
+    }
+
+    async fn fetch_build(
+        &self,
+        client: &LcuClient,
+        champion_id: i64,
+        position: Option<&str>,
+        map: GameMap,
+        cdragon_base: &str,
+    ) -> Result<Arc<RawItemBuild>, ChampionError> {
         let details = self.details(client, champion_id).await?;
         let bin = fetch_bin(cdragon_base, &details.alias)
             .await
             .ok_or(ChampionError::ItemsUnavailable)?;
-        let raw = parse_item_build(&bin, position, map).ok_or(ChampionError::ItemsUnavailable)?;
-        let build = build_item_view(&raw, &*self.item_names(client).await);
-        self.builds.write().await.insert(key, build.clone());
-        Ok(build)
+        parse_item_build(&bin, position, map)
+            .map(Arc::new)
+            .ok_or(ChampionError::ItemsUnavailable)
     }
 }
 
@@ -253,6 +273,53 @@ mod tests {
                 .unwrap(),
             build
         );
+    }
+
+    #[tokio::test]
+    async fn 아이템_이름을_못_받았으면_다음에_이름을_붙인다() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(champion_path(103)))
+            .respond_with(ahri_ok())
+            .mount(&server)
+            .await;
+        // 처음 한 번은 실패, 다음부터 성공
+        Mock::given(method("GET"))
+            .and(path(ITEMS_PATH))
+            .respond_with(ResponseTemplate::new(500))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(ITEMS_PATH))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!([{ "id": 6655, "name": "루덴의 메아리" }])),
+            )
+            .mount(&server)
+            .await;
+        let credentials = Credentials {
+            port: 0,
+            token: "t".into(),
+        };
+        let client = LcuClient::with_base_url(&server.uri(), &credentials).unwrap();
+        // 게임 파일은 한 번만 받는다: expect(1)
+        let dragon =
+            cdragon(ResponseTemplate::new(200).set_body_raw(AHRI_ITEMS, "application/json")).await;
+        let state = ChampionState::default();
+        let rift = GameMap::SummonersRift;
+        let first = state
+            .item_build(&client, 103, Some("middle"), rift, &dragon.uri())
+            .await
+            .unwrap();
+        assert!(!first.names_ready);
+        assert_eq!(first.stages[0][0].name, "");
+        let second = state
+            .item_build(&client, 103, Some("middle"), rift, &dragon.uri())
+            .await
+            .unwrap();
+        assert!(second.names_ready);
+        assert_eq!(second.stages[0][0].name, "루덴의 메아리");
     }
 
     #[tokio::test]

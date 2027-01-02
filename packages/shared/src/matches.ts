@@ -70,5 +70,7 @@ export const MatchDetailSchema = z.object({
   /** 그 판 챔피언 피해량 최대값 (막대 기준) */
   maxDamage: z.number().int().nonnegative(),
   teams: z.array(TeamViewSchema),
+  /** 이름표를 못 받아 이름이 비었으면 false (다시 받으면 채워진다) */
+  namesReady: z.boolean().optional(),
 });
 export type MatchDetail = z.infer<typeof MatchDetailSchema>;

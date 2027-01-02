@@ -1,6 +1,7 @@
 import { MatchDetailSchema, MatchListSchema } from "@lol-air/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { KEEP_ONCE_NAMED } from "../../lib/names-ready";
 import { matchesApi, onMatchesChanged } from "../../lib/tauri";
 import { useConnectionStore } from "../connection/store";
 
@@ -27,12 +28,12 @@ export function useRecentMatches() {
   });
 }
 
-/** 끝난 경기라 바뀌지 않는다 */
+/** 끝난 경기라 바뀌지 않는다 (이름이 비어 왔을 때만 다시 받는다) */
 export function useMatchDetail(gameId: number) {
   return useQuery({
     queryKey: [...MATCHES_KEY, "detail", gameId],
     queryFn: async () => MatchDetailSchema.parse(await matchesApi.detail(gameId)),
     enabled: useIsConnected(),
-    staleTime: Infinity,
+    ...KEEP_ONCE_NAMED,
   });
 }

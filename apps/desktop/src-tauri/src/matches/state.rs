@@ -1,6 +1,7 @@
 //! 전적 받기, 상세 캐시(끝난 경기라 바뀌지 않음), 게임이 끝나면 목록 갱신 알림.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
 use thiserror::Error;
@@ -10,7 +11,7 @@ use crate::error_body::{ErrorKind, serialize_as_error_body};
 use crate::lcu::client::LcuClient;
 
 use super::champion_record::{CHAMPION_RECORD_PATH, ChampionRecord, champion_record};
-use super::parse::{parse_game, parse_games};
+use super::parse::{RawGame, parse_game, parse_games};
 use super::view::{Lookups, MatchDetail, MatchSummary, build_detail, build_summary};
 use crate::game_mode::GameMap;
 
@@ -51,8 +52,8 @@ pub fn should_refresh_matches(previous: Option<&str>, next: &str) -> bool {
 
 #[derive(Default)]
 pub struct MatchesState {
-    /// (gameId, 내 puuid) → 상세. 계정을 바꿔도 "내 줄"이 맞게 puuid 도 키에 넣는다
-    details: RwLock<HashMap<(i64, String), MatchDetail>>,
+    /// gameId → 받은 경기. 이름·"내 줄"은 보여 줄 때마다 붙인다(이름표를 못 받은 결과가 남지 않게)
+    games: RwLock<HashMap<i64, Arc<RawGame>>>,
     last_phase: Mutex<Option<String>>,
 }
 
@@ -103,18 +104,21 @@ impl MatchesState {
         my_puuid: Option<&str>,
         lookups: &Lookups<'_>,
     ) -> Result<MatchDetail, MatchError> {
-        let key = (game_id, my_puuid.unwrap_or_default().to_owned());
-        if let Some(found) = self.details.read().await.get(&key) {
+        let game = self.game(client, game_id).await?;
+        Ok(build_detail(&game, my_puuid, lookups))
+    }
+
+    async fn game(&self, client: &LcuClient, game_id: i64) -> Result<Arc<RawGame>, MatchError> {
+        if let Some(found) = self.games.read().await.get(&game_id) {
             return Ok(found.clone());
         }
         let value = client
             .get_json(&game_path(game_id))
             .await
             .map_err(|_| MatchError::Unavailable)?;
-        let game = parse_game(&value).ok_or(MatchError::Unavailable)?;
-        let detail = build_detail(&game, my_puuid, lookups);
-        self.details.write().await.insert(key, detail.clone());
-        Ok(detail)
+        let game = Arc::new(parse_game(&value).ok_or(MatchError::Unavailable)?);
+        self.games.write().await.insert(game_id, game.clone());
+        Ok(game)
     }
 
     /// 단계를 기억하고, 게임이 끝났으면 true
@@ -221,6 +225,41 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(first, again);
+    }
+
+    #[tokio::test]
+    async fn 이름표를_못_받았으면_다음에_이름을_붙인다() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(game_path(1)))
+            .respond_with(ResponseTemplate::new(200).set_body_json(game(1, 100)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = MatchesState::default();
+        let client = client(&server).await;
+        let nameless = state
+            .detail(&client, 1, Some("me"), &Lookups::default())
+            .await
+            .unwrap();
+        assert!(!nameless.names_ready);
+        assert_eq!(nameless.teams[0].players[0].champion_name, "");
+
+        let champions = HashMap::from([(103, "아리".to_owned())]);
+        let assets = HashMap::new();
+        let lookups = Lookups {
+            champions: Some(&champions),
+            spells: Some(&assets),
+            perks: Some(&assets),
+            styles: Some(&assets),
+            items: Some(&assets),
+        };
+        let named = state
+            .detail(&client, 1, Some("me"), &lookups)
+            .await
+            .unwrap();
+        assert!(named.names_ready);
+        assert_eq!(named.teams[0].players[0].champion_name, "아리");
     }
 
     #[tokio::test]

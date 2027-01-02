@@ -2,6 +2,7 @@ import { MatchDetailSchema, MatchListSchema, SearchSummonerSchema } from "@lol-a
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ZodError } from "zod";
 import { searchConfig } from "../../lib/search-config";
+import { KEEP_ONCE_NAMED } from "../../lib/names-ready";
 import { searchApi } from "../../lib/tauri";
 
 const PAGE_SIZE = 10;
@@ -50,7 +51,7 @@ export function useSearchMatchDetail(matchId: string, puuid: string) {
   return useQuery({
     queryKey: ["search", "detail", matchId, puuid],
     queryFn: async () => MatchDetailSchema.parse(await searchApi.detail(apiBase, matchId, puuid)),
-    staleTime: Infinity,
+    ...KEEP_ONCE_NAMED,
     gcTime: KEEP_WHILE_RUNNING,
   });
 }

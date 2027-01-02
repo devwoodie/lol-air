@@ -6,6 +6,7 @@ import {
 } from "@lol-air/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { KEEP_ONCE_NAMED } from "../../lib/names-ready";
 import { championApi, onMatchesChanged } from "../../lib/tauri";
 import { useConnectionStore } from "../connection/store";
 
@@ -29,7 +30,7 @@ export function useItemBuild(championId: number, position: string | null, map: G
     queryFn: async () =>
       ItemBuildSchema.parse(await championApi.itemBuild(championId, usedPosition, map)),
     enabled: connected,
-    staleTime: Infinity,
+    ...KEEP_ONCE_NAMED,
   });
 }
 

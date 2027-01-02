@@ -1209,6 +1209,14 @@ describe("아이템 탭", () => {
     expect(championApi.itemBuild).toHaveBeenCalledWith(103, "middle", "summonersRift");
   });
 
+  it("아이템 이름이 비어 오면 잠시 뒤 다시 받아 채운다", async () => {
+    vi.mocked(championApi.itemBuild).mockResolvedValueOnce({ ...AHRI_ITEMS, namesReady: false });
+    await championScreen();
+    await waitFor(() => expect(championApi.itemBuild).toHaveBeenCalledTimes(2), {
+      timeout: 4_500,
+    });
+  });
+
   it("칼바람이면 칼바람 추천을 포지션 없이 요청", async () => {
     await championScreen({ ...ARI_CHAMP_SELECT, map: "howlingAbyss", position: "middle" });
     await screen.findByRole("list", { name: "시작 아이템" });

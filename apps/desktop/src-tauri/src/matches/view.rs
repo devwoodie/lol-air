@@ -59,6 +59,11 @@ fn lookup(id: i64, map: Option<&HashMap<i64, AssetInfo>>) -> RuneInfo {
 }
 
 impl Lookups<'_> {
+    /// 경기 상세에 쓰는 이름표(챔피언·아이템)를 다 받았는지
+    fn detail_names_ready(&self) -> bool {
+        self.champions.is_some() && self.items.is_some()
+    }
+
     fn champion_name(&self, id: i64) -> String {
         self.champions
             .and_then(|names| names.get(&id).cloned())
@@ -191,6 +196,8 @@ pub struct MatchDetail {
     pub max_damage: i64,
     /// 우리 팀 먼저
     pub teams: Vec<TeamView>,
+    /// 이름표를 못 받아 이름이 비었으면 false. 화면이 다시 받는다
+    pub names_ready: bool,
 }
 
 pub fn build_detail(game: &RawGame, my_puuid: Option<&str>, lookups: &Lookups) -> MatchDetail {
@@ -272,6 +279,7 @@ pub fn build_detail(game: &RawGame, my_puuid: Option<&str>, lookups: &Lookups) -
             .max()
             .unwrap_or(0),
         teams,
+        names_ready: lookups.detail_names_ready(),
     }
 }
 

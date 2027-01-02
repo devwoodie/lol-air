@@ -110,6 +110,8 @@ export type ChampionDetails = z.infer<typeof ChampionDetailsSchema>;
 export const ItemBuildSchema = z.object({
   starting: z.array(z.array(z.object({ item: RuneInfoSchema, count: z.number().int().min(1) }))),
   stages: z.array(z.array(RuneInfoSchema)),
+  /** 이름표를 못 받아 이름이 비었으면 false (다시 받으면 채워진다) */
+  namesReady: z.boolean().optional(),
 });
 export type ItemBuild = z.infer<typeof ItemBuildSchema>;
 
