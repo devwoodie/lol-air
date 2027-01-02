@@ -521,6 +521,19 @@ describe("홈", () => {
   });
 });
 
+describe("홈 글라스 칸", () => {
+  it("내 소환사 칸만 대표 색 유리 바탕, 빠른 설정·랭크 카드는 그대로", async () => {
+    vi.mocked(lcu.status).mockResolvedValue("connected");
+    renderApp();
+    const card = (await screen.findByText(SUMMONER.gameName)).closest(".rounded-xl");
+    expect(card).toHaveClass("from-air-accent/20", "backdrop-blur-md");
+    expect(card).not.toHaveClass("bg-air-surface");
+    expect(screen.getByRole("region", { name: "빠른 설정" })).toHaveClass("bg-air-surface");
+    const rank = screen.getByText("솔로 랭크").closest(".rounded-xl");
+    expect(rank).toHaveClass("bg-air-surface");
+  });
+});
+
 describe("홈 최근 전적", () => {
   const HOUR = 3_600_000;
   const recent = (count: number) =>
