@@ -49,7 +49,7 @@ pub struct ChampSelectView {
     pub champion_name: Option<String>,
     /// top·jungle·middle·bottom·utility
     pub position: Option<String>,
-    /// 지금 게임의 맵 (협곡·칼바람). 화면 머리글 배지와 추천 아이템 요청에 쓴다
+    /// 지금 게임의 맵 (협곡·칼바람·아수라장). 화면 머리글 배지와 추천 아이템 요청에 쓴다
     pub map: GameMap,
     pub locked: bool,
     pub recommendations: Vec<RecommendationView>,

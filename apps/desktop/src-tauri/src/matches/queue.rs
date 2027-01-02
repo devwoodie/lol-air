@@ -1,5 +1,7 @@
 //! 큐 id → 한국어 이름. 확실하지 않은 id 는 "기타".
 
+use crate::game_mode::is_mayhem;
+
 pub fn queue_name(queue_id: i64) -> &'static str {
     match queue_id {
         420 => "솔로 랭크",
@@ -11,6 +13,7 @@ pub fn queue_name(queue_id: i64) -> &'static str {
         450 => "칼바람 나락",
         1700 | 1710 => "아레나",
         1900 => "URF",
+        id if is_mayhem(Some(id), None) => "아수라장",
         _ => "기타",
     }
 }
@@ -28,6 +31,8 @@ mod tests {
         assert_eq!(queue_name(480), "빠른 대전");
         assert_eq!(queue_name(490), "빠른 대전");
         assert_eq!(queue_name(450), "칼바람 나락");
+        assert_eq!(queue_name(2400), "아수라장");
+        assert_eq!(queue_name(2450), "아수라장");
         assert_eq!(queue_name(1700), "아레나");
         assert_eq!(queue_name(1710), "아레나");
         assert_eq!(queue_name(1900), "URF");

@@ -20,10 +20,10 @@ export function useChampionDetails(championId: number) {
   });
 }
 
-/** Riot 게임 속 추천 아이템. 챔피언·맵·포지션별로 한 번 (칼바람은 포지션 없이) */
+/** Riot 게임 속 추천 아이템. 챔피언·맵·포지션별로 한 번 (칼바람·아수라장은 포지션 없이) */
 export function useItemBuild(championId: number, position: string | null, map: GameMap) {
   const connected = useConnectionStore((state) => state.status === "connected");
-  const usedPosition = map === "howlingAbyss" ? null : position;
+  const usedPosition = map === "summonersRift" ? position : null;
   return useQuery({
     queryKey: ["lcu", "champion", championId, "items", map, usedPosition],
     queryFn: async () =>

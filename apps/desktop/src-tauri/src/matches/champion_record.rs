@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::game_mode::GameMap;
+use crate::game_mode::{GameMap, is_mayhem};
 
 use super::parse::RawGame;
 use super::view::{MatchResult, result_of};
@@ -27,9 +27,13 @@ pub struct ChampionRecord {
 }
 
 fn same_map(game: &RawGame, map: GameMap) -> bool {
-    let aram = game.queue_id == ARAM_QUEUE || game.game_mode.eq_ignore_ascii_case(ARAM_MODE);
+    let mayhem = is_mayhem(Some(game.queue_id), Some(&game.game_mode));
+    // 아수라장은 증강 때문에 게임이 많이 달라 칼바람과 따로 센다
+    let aram =
+        !mayhem && (game.queue_id == ARAM_QUEUE || game.game_mode.eq_ignore_ascii_case(ARAM_MODE));
     match map {
         GameMap::HowlingAbyss => aram,
+        GameMap::Mayhem => mayhem,
         GameMap::SummonersRift => !aram && RIFT_QUEUES.contains(&game.queue_id),
     }
 }
@@ -105,7 +109,10 @@ mod tests {
             // 다시하기: 짧게 끝남
             game(5, 420, "CLASSIC", 103, false, (0, 1, 0), 180),
             // 협곡도 칼바람도 아닌 큐(아레나)
-            game(6, 1700, "CHERRY", 103, true, (9, 0, 9), 900)
+            game(6, 1700, "CHERRY", 103, true, (9, 0, 9), 900),
+            // 아수라장: 모드 이름이 ARAM 으로 와도 칼바람과 섞이지 않는다
+            game(7, 2400, "KIWI", 103, false, (8, 10, 22), 1100),
+            game(8, 2400, "ARAM", 103, true, (14, 5, 23), 1000)
         ]}}))
     }
 
@@ -129,6 +136,14 @@ mod tests {
         let record = champion_record(&games(), Some("me"), 103, GameMap::HowlingAbyss);
         assert_eq!((record.games, record.wins, record.losses), (1, 1, 0));
         assert_eq!(record.kda.as_deref(), Some("5.3"));
+    }
+
+    #[test]
+    fn 아수라장은_아수라장_경기만() {
+        let record = champion_record(&games(), Some("me"), 103, GameMap::Mayhem);
+        assert_eq!((record.games, record.wins, record.losses), (2, 1, 1));
+        // (8+22 + 14+23) / (10+5) = 67/15 = 4.47
+        assert_eq!(record.kda.as_deref(), Some("4.5"));
     }
 
     #[test]

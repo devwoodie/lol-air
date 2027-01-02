@@ -971,6 +971,13 @@ describe("선택 챔피언 화면", () => {
     expect(within(header).queryByText("미드")).not.toBeInTheDocument();
   });
 
+  it("증강 칼바람이면 '아수라장' 배지, 기록도 아수라장 것을 요청", async () => {
+    await championScreen({ ...ARI_CHAMP_SELECT, map: "mayhem", position: null });
+    const header = screen.getByRole("region", { name: "선택 챔피언" });
+    expect(within(header).getByText("아수라장")).toBeInTheDocument();
+    expect(championApi.record).toHaveBeenCalledWith(103, "mayhem");
+  });
+
   it("탭은 룬·아이템(기본) | 스킬 두 개, 화살표로 옮긴다", async () => {
     await championScreen();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["룬·아이템", "스킬"]);

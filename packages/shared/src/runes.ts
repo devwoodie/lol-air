@@ -38,8 +38,8 @@ export const SpellsViewSchema = z.object({
 });
 export type SpellsView = z.infer<typeof SpellsViewSchema>;
 
-/** 지금 게임의 맵: 소환사의 협곡 / 칼바람 나락 */
-export const GameMapSchema = z.enum(["summonersRift", "howlingAbyss"]);
+/** 지금 게임의 맵: 소환사의 협곡 / 칼바람 나락 / 증강 칼바람(무작위 총력전: 아수라장) */
+export const GameMapSchema = z.enum(["summonersRift", "howlingAbyss", "mayhem"]);
 export type GameMap = z.infer<typeof GameMapSchema>;
 
 export const ChampSelectViewSchema = z.object({
@@ -48,7 +48,7 @@ export const ChampSelectViewSchema = z.object({
   championName: z.string().nullable(),
   /** top · jungle · middle · bottom · utility */
   position: z.string().nullable(),
-  /** 칼바람이면 포지션 대신 "칼바람 나락", 추천 아이템도 칼바람용. 모르는 값은 협곡으로 */
+  /** 칼바람·아수라장이면 포지션 대신 그 이름, 추천 아이템은 둘 다 칼바람용. 모르는 값은 협곡으로 */
   map: GameMapSchema.catch("summonersRift"),
   locked: z.boolean(),
   recommendations: z.array(RecommendationSchema),

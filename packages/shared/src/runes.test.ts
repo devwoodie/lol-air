@@ -40,6 +40,7 @@ describe("챔피언 선택 스키마", () => {
       spells: null,
     };
     expect(ChampSelectViewSchema.parse({ ...base, map: "howlingAbyss" }).map).toBe("howlingAbyss");
+    expect(ChampSelectViewSchema.parse({ ...base, map: "mayhem" }).map).toBe("mayhem");
     expect(ChampSelectViewSchema.parse(base).map).toBe("summonersRift");
     expect(ChampSelectViewSchema.parse({ ...base, map: "tft" }).map).toBe("summonersRift");
   });

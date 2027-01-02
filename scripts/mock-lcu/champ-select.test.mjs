@@ -32,6 +32,13 @@ describe("칼바람 챔피언 선택 (mock)", () => {
       { mapId: 12, gameMode: "ARAM" },
     );
     assert.equal(aram.map.id, 12);
+    const mayhem = gameflowSession({
+      ...initialState(),
+      queue: "mayhem",
+      champSelect: startAramChampSelect(),
+    });
+    assert.equal(mayhem.gameData.queue.id, 2400);
+    assert.equal(mayhem.map.id, 12);
     const ranked = gameflowSession({ ...initialState(), champSelect: startChampSelect() });
     assert.equal(ranked.gameData.queue.mapId, 11);
     assert.equal(ranked.gameData.queue.gameMode, "CLASSIC");

@@ -15,7 +15,8 @@ use crate::runes::view::{RuneInfo, info};
 fn mode_name(map: GameMap) -> &'static str {
     match map {
         GameMap::SummonersRift => "CLASSIC",
-        GameMap::HowlingAbyss => "ARAM",
+        // 아수라장 전용 묶음은 확인되지 않아 칼바람 것을 쓴다
+        GameMap::HowlingAbyss | GameMap::Mayhem => "ARAM",
     }
 }
 
@@ -243,6 +244,11 @@ mod tests {
         assert_eq!(aram.starting, vec![vec![(3112, 1)], vec![(3802, 1)]]);
         assert_eq!(aram.stages[0], vec![6655, 6653, 6656]);
         assert_eq!(parse_item_build(&ahri(), None, ARAM).unwrap(), aram);
+        // 아수라장도 칼바람 묶음
+        assert_eq!(
+            parse_item_build(&ahri(), None, GameMap::Mayhem).unwrap(),
+            aram
+        );
     }
 
     #[test]

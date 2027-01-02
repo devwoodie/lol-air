@@ -41,7 +41,7 @@ export function initialState() {
     readyCheck: null,
     /** 챔피언 선택 세션. 없으면 null (GET 은 404) */
     champSelect: null,
-    /** 지금 큐: "ranked"(솔랭, 협곡) / "aram"(칼바람). [c]·[a] 로 바뀐다 */
+    /** 지금 큐: "ranked"(솔랭, 협곡) / "aram"(칼바람) / "mayhem"(아수라장). [c]·[a]·[b] 로 바뀐다 */
     queue: "ranked",
     /** [g] 로 게임 중 (gameflow InProgress) */
     inGame: false,
@@ -183,6 +183,8 @@ export function gameflowPhase(state) {
 const QUEUES = {
   ranked: { id: 420, mapId: 11, gameMode: "CLASSIC", type: "RANKED_SOLO_5x5" },
   aram: { id: 450, mapId: 12, gameMode: "ARAM", type: "ARAM_UNRANKED_5x5" },
+  // 증강 칼바람(무작위 총력전: 아수라장). gameMode·type 은 확인 필요
+  mayhem: { id: 2400, mapId: 12, gameMode: "KIWI", type: "KIWI" },
 };
 
 /** GET /lol-gameflow/v1/session (실제 응답의 일부 필드만. 필드 이름은 확인 필요) */

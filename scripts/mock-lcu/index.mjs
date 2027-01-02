@@ -292,7 +292,9 @@ function printUsage() {
   print(
     "    [c] 챔피언 선택 시작(미드)  [h] 눌러만 두기  [p] 내 챔피언 확정(아리 ↔ 신드라)  [e] 챔피언 선택 끝 / 게임 끝",
   );
-  print("    [a] 칼바람 챔피언 선택 시작(아리로 바로 정해짐, 맵 12)");
+  print(
+    "    [a] 칼바람 챔피언 선택 시작(아리로 바로 정해짐, 맵 12)  [b] 아수라장(증강 칼바람)으로 시작",
+  );
   print("    [g] 게임 시작(챔피언 선택 중이면 끝내고 게임 중으로)");
   print("    [s] 내 스펠 바꾸기(사람이 클라이언트에서 바꾼 것처럼)  [f] 룬 페이지 칸 가득 토글");
   print("    [m] 새 경기 하나 추가(게임이 끝난 것처럼, 앱 전적 목록 갱신 확인용)");
@@ -390,11 +392,13 @@ function champSelectAction(key) {
     state = { ...state, queue: "ranked" };
     return setChampSelect(startChampSelect(), "Create", "챔피언 선택 시작(미드)");
   }
-  if (key === "a") {
+  if (key === "a" || key === "b") {
     if (state.champSelect) return print("이미 챔피언 선택 중입니다. [e] 로 끝내세요.");
     if (state.inGame) setInGame(false, "게임 끝");
-    state = { ...state, queue: "aram" };
-    return setChampSelect(startAramChampSelect(), "Create", "칼바람 챔피언 선택 시작");
+    const mayhem = key === "b";
+    state = { ...state, queue: mayhem ? "mayhem" : "aram" };
+    const label = `${mayhem ? "아수라장" : "칼바람"} 챔피언 선택 시작`;
+    return setChampSelect(startAramChampSelect(), "Create", label);
   }
   if (key === "g") {
     // 챔피언 선택 중이면 끝내고 게임 시작
@@ -474,6 +478,7 @@ const ACTIONS = {
   x: declineByUser,
   c: () => champSelectAction("c"),
   a: () => champSelectAction("a"),
+  b: () => champSelectAction("b"),
   h: () => champSelectAction("h"),
   p: () => champSelectAction("p"),
   e: () => champSelectAction("e"),

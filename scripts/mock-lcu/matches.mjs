@@ -14,7 +14,7 @@ const FIRST_GAME_ID = 7_412_000_000;
 const SEED = 20261230;
 
 /** 큐 (대부분 솔로 랭크) */
-const QUEUES = [420, 420, 420, 420, 440, 440, 400, 490, 450];
+const QUEUES = [420, 420, 420, 420, 440, 440, 400, 490, 450, 2400];
 
 const NICKNAMES = [
   "새벽감성",
@@ -166,8 +166,8 @@ export function makeGame({ index, now, me, availableItems, createdAt: at }) {
     gameCreation: createdAt,
     gameDuration: Math.round(minutes * 60),
     queueId,
-    gameMode: queueId === 450 ? "ARAM" : "CLASSIC",
-    mapId: queueId === 450 ? 12 : 11,
+    gameMode: { 450: "ARAM", 2400: "KIWI" }[queueId] ?? "CLASSIC",
+    mapId: queueId === 450 || queueId === 2400 ? 12 : 11,
     participants,
     participantIdentities: identities,
     teams: [100, 200].map((teamId) => ({

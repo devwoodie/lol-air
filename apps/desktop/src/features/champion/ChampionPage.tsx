@@ -16,6 +16,8 @@ import { useSelectedChampionStore } from "./store";
 
 type ChampionTab = "build" | "skills";
 
+const ARAM_LABELS = { howlingAbyss: "칼바람 나락", mayhem: "아수라장" } as const;
+
 const TABS: readonly { value: ChampionTab; label: string }[] = [
   { value: "build", label: "룬·아이템" },
   { value: "skills", label: "스킬" },
@@ -44,8 +46,8 @@ function ChampionScreen({ view, championId, ended, phase }: ChampionScreenProps)
   const { data: details } = useChampionDetails(championId);
   const { data: record } = useChampionRecord(championId, view.map);
   const name = view.championName ?? details?.name ?? "";
-  // 칼바람은 포지션이 없어서 그 자리에 맵 이름
-  const badge = view.map === "howlingAbyss" ? "칼바람 나락" : positionLabel(view.position);
+  // 칼바람·아수라장은 포지션이 없어서 그 자리에 이름
+  const badge = view.map === "summonersRift" ? positionLabel(view.position) : ARAM_LABELS[view.map];
   const status = statusLabel(ended, phase);
 
   return (
